@@ -1,6 +1,6 @@
-project='[repo-name]'
-title='[module-name] docs'
-description='[short-description]'
+project='homie-five'
+title='homie5 docs'
+description='Homie 5 implementation in Lua'
 
 format='markdown'
 use_markdown_titles = true
