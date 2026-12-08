@@ -1,9 +1,9 @@
-[![Unix build](https://img.shields.io/github/actions/workflow/status/Tieske/homie-five/unix_build.yml?branch=main&label=Unix%20build&logo=linux)](https://github.com/Tieske/homie-five/actions/workflows/unix_build.yml)
-[![Coveralls code coverage](https://img.shields.io/coveralls/github/Tieske/homie-five?logo=coveralls)](https://coveralls.io/github/Tieske/homie-five)
-[![Lint](https://github.com/Tieske/homie-five/workflows/Lint/badge.svg)](https://github.com/Tieske/homie-five/actions/workflows/lint.yml)
-[![SemVer](https://img.shields.io/github/v/tag/Tieske/homie-five?color=brightgreen&label=SemVer&logo=semver&sort=semver)](CHANGELOG.md)
+[![Unix build](https://img.shields.io/github/actions/workflow/status/Tieske/homie5.lua/unix_build.yml?branch=main&label=Unix%20build&logo=linux)](https://github.com/Tieske/homie5.lua/actions/workflows/unix_build.yml)
+[![Coveralls code coverage](https://img.shields.io/coveralls/github/Tieske/homie5.lua?logo=coveralls)](https://coveralls.io/github/Tieske/homie5.lua)
+[![Lint](https://github.com/Tieske/homie5.lua/workflows/Lint/badge.svg)](https://github.com/Tieske/homie5.lua/actions/workflows/lint.yml)
+[![SemVer](https://img.shields.io/github/v/tag/Tieske/homie5.lua?color=brightgreen&label=SemVer&logo=semver&sort=semver)](CHANGELOG.md)
 
-# homie-five
+# homie5.lua
 
 Homie 5 implementation in Lua
 
@@ -13,7 +13,7 @@ See [LICENSE.md](LICENSE.md)
 
 ## Documentation
 
-See [online documentation](https://Tieske.github.io/homie-five/)
+See [online documentation](https://Tieske.github.io/homie5.lua/)
 
 ## Developing & Contributing
 

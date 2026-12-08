@@ -1,0 +1,414 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+   "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+<head>
+    <title>homie5 docs</title>
+    <link rel="stylesheet" href="../ldoc.css" type="text/css" />
+</head>
+<body>
+
+<div id="container">
+
+<div id="product">
+	<div id="product_logo"></div>
+	<div id="product_name"><big><b></b></big></div>
+	<div id="product_description"></div>
+</div> <!-- id="product" -->
+
+
+<div id="main">
+
+
+<!-- Menu -->
+
+<div id="navigation">
+<br/>
+<h1>homie5.lua</h1>
+
+
+<ul>
+  <li><a href="../index.html">Index</a></li>
+</ul>
+
+<h2>Contents</h2>
+<ul>
+<li><a href="#Functions">Functions</a></li>
+</ul>
+
+
+<h2>Modules</h2>
+<ul class="nowrap">
+  <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><strong>homie5.validate</strong></li>
+</ul>
+<h2>Scripts</h2>
+<ul class="nowrap">
+  <li><a href="../scripts/homie5.html">homie5</a></li>
+</ul>
+<h2>Topics</h2>
+<ul class="">
+  <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
+  <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
+  <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
+</ul>
+<h2>Examples</h2>
+<ul class="nowrap">
+  <li><a href="../examples/example1.lua.html">example1.lua</a></li>
+</ul>
+
+</div>
+
+<div id="content">
+
+<h1>Module <code>homie5.validate</code></h1>
+<p>Structural validation of a device declaration table.</p>
+<p> Validates and decorates the nested <code>device.nodes[...].properties[...]</code> table
+ the caller passes to <code>Device.new</code>, turning plain tables into <code>Property</code>/
+ <code>Node</code> instances in place. See <a href="../modules/homie5.device.html#">homie5.device</a>.</p>
+
+
+<h2><a href="#Functions">Functions</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#validate_broadcast_topic">validate_broadcast_topic (device, topic)</a></td>
+	<td class="summary">Validates a broadcast topic, fully qualifying it against the device's domain.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_device">validate_device (device)</a></td>
+	<td class="summary">Validates a device declaration table.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_domain">validate_domain (domain)</a></td>
+	<td class="summary">Validates a Homie domain, normalizing it to include the trailing "/5".</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_node">validate_node (node, device)</a></td>
+	<td class="summary">Validates a single node declaration table.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_nodes">validate_nodes (nodes, device)</a></td>
+	<td class="summary">Validates a <code>nodes</code> table, decorating each entry into a <code>Node</code> instance.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_properties">validate_properties (props, node, device)</a></td>
+	<td class="summary">Validates a <code>properties</code> table, decorating each entry into a <code>Property</code> instance.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_property">validate_property (prop)</a></td>
+	<td class="summary">Validates a single property declaration table.</td>
+	</tr>
+</table>
+
+<br/>
+<br/>
+
+
+    <h2 class="section-header "><a name="Functions"></a>Functions</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "validate_broadcast_topic"></a>
+    <strong>validate_broadcast_topic (device, topic)</strong>
+    </dt>
+    <dd>
+    Validates a broadcast topic, fully qualifying it against the device's domain.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">device</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the device object (needs <code>device.domain</code>)
+        </li>
+        <li><span class="parameter">topic</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the broadcast topic, relative or fully qualified
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        the fully qualified topic
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_device"></a>
+    <strong>validate_device (device)</strong>
+    </dt>
+    <dd>
+    Validates a device declaration table.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">device</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the device table to verify
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+        the (decorated) device table
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_domain"></a>
+    <strong>validate_domain (domain)</strong>
+    </dt>
+    <dd>
+    Validates a Homie domain, normalizing it to include the trailing "/5".
+ Any trailing '/' is removed (leading ones are not).
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">domain</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the domain to validate
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        the normalized domain
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_node"></a>
+    <strong>validate_node (node, device)</strong>
+    </dt>
+    <dd>
+    Validates a single node declaration table.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">node</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the node table to verify (already has id/device set, and a <code>Node</code> metatable)
+        </li>
+        <li><span class="parameter">device</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the owning device
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+        the (decorated) node table
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_nodes"></a>
+    <strong>validate_nodes (nodes, device)</strong>
+    </dt>
+    <dd>
+    Validates a <code>nodes</code> table, decorating each entry into a <code>Node</code> instance.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">nodes</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         hash-table, node declaration table indexed by node-id
+        </li>
+        <li><span class="parameter">device</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the owning device
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+        the (decorated) nodes table
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_properties"></a>
+    <strong>validate_properties (props, node, device)</strong>
+    </dt>
+    <dd>
+    Validates a <code>properties</code> table, decorating each entry into a <code>Property</code> instance.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">props</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         hash-table, property declaration table indexed by property-id
+        </li>
+        <li><span class="parameter">node</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the owning node (already has id/device set)
+        </li>
+        <li><span class="parameter">device</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the owning device
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+        the (decorated) properties table
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_property"></a>
+    <strong>validate_property (prop)</strong>
+    </dt>
+    <dd>
+    Validates a single property declaration table.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">prop</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         the property table to verify (already given id/node/device/topic,
+ and a <code>Property</code> metatable)
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+        the (decorated) property table
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+</dl>
+
+
+</div> <!-- id="content" -->
+</div> <!-- id="main" -->
+<div id="about">
+<i>generated by <a href="http://github.com/lunarmodules/ldoc">LDoc 1.5.0</a></i>
+</div> <!-- id="about" -->
+</div> <!-- id="container" -->
+</body>
+</html>

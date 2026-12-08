@@ -24,7 +24,7 @@
 
 <div id="navigation">
 <br/>
-<h1>homie-five</h1>
+<h1>homie5.lua</h1>
 
 
 <ul>
@@ -33,20 +33,30 @@
 
 <h2>Contents</h2>
 <ul>
-<li><a href="#1_1_Paragraph">1.1 Paragraph </a></li>
+<li><a href="#1_1_Declaring_a_device">1.1 Declaring a device </a></li>
+<li><a href="#1_2_Properties">1.2 Properties </a></li>
+<li><a href="#1_3_Device_lifecycle">1.3 Device lifecycle </a></li>
+<li><a href="#1_4_Restoring_state_across_restarts">1.4 Restoring state across restarts </a></li>
+<li><a href="#1_5_Alerts__logging_and_broadcasts">1.5 Alerts, logging and broadcasts </a></li>
 </ul>
 
 
 <h2>Topics</h2>
 <ul class="">
   <li><strong>1. Introduction</strong></li>
-  <li><a href="../topics/02-advanced.md.html">2. Advanced topic</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
   <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
   <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
 </ul>
 <h2>Modules</h2>
 <ul class="nowrap">
   <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
 </ul>
 <h2>Scripts</h2>
 <ul class="nowrap">
@@ -64,8 +74,100 @@
 
 <h1>1. Introduction</h1>
 
-<p><a name="1_1_Paragraph"></a></p>
-<h2>1.1 Paragraph</h2>
+<p><a href="../scripts/homie5.html#">homie5</a> is a Lua implementation of a <a href="https://homieiot.github.io/">Homie 5.0</a>
+device: the side that exposes nodes and properties over MQTT, not a
+controller or discovery client.</p>
+
+<p><a name="1_1_Declaring_a_device"></a></p>
+<h2>1.1 Declaring a device</h2>
+
+<p>A device is a plain table of nodes, which are plain tables of properties,
+passed to <a href="../modules/homie5.device.html#Device.new">homie5.device.new</a>:</p>
+
+
+<pre>
+<span class="keyword">local</span> Device = <span class="global">require</span> <span class="string">"homie5.device"</span>
+
+<span class="keyword">local</span> device = Device.<span class="function-name">new</span> {
+  id = <span class="string">"thermostat"</span>,       <span class="comment">-- becomes the MQTT topic segment
+</span>  uri = <span class="string">"localhost:1883"</span>,  <span class="comment">-- the broker to connect to
+</span>  homie = <span class="string">"5.0"</span>,
+  name = <span class="string">"Example Thermostat"</span>,
+
+  nodes = {
+    room = {
+      name = <span class="string">"Room"</span>,
+      properties = {
+        temperature = { name = <span class="string">"Current temperature"</span>, datatype = <span class="string">"float"</span>, unit = <span class="string">"°C"</span> },
+        [<span class="string">"target-temp"</span>] = {
+          name = <span class="string">"Target temperature"</span>, datatype = <span class="string">"float"</span>, settable = <span class="keyword">true</span>, default = <span class="number">21.0</span>,
+        },
+      },
+    },
+  },
+}
+
+device:<span class="function-name">start</span>()
+</pre>
+
+
+<p><code>device:start()</code> hooks the device into the <a href="https://github.com/lunarmodules/copas">copas</a>
+event loop (via <code>mqtt.loop</code>); run <code>copas.loop()</code> afterwards to actually connect
+and keep the device running. See <code>examples/example1.lua.html</code> for a complete,
+runnable example.</p>
+
+<p><a name="1_2_Properties"></a></p>
+<h2>1.2 Properties</h2>
+
+<p>Each property declaration accepts (see <a href="../modules/homie5.property.html#">homie5.property</a>):</p>
+
+<ul>
+    <li><code>datatype</code> (required): one of <a href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a>, <code>integer</code>, <code>float</code>, <code>boolean</code>,
+    <code>enum</code>, <code>color</code>, <code>duration</code> or <code>json</code> (<code>datetime</code> is not implemented yet).</li>
+    <li><code>settable</code> (default <code>false</code>): whether a controller may change it, via
+    <code>.../set</code>.</li>
+    <li><code>retained</code> (default <code>true</code>): whether the value survives a disconnect/restart
+    on the broker.</li>
+    <li><code>unit</code>, <code>format</code>: see the <a href="https://homieiot.github.io/">Homie specification</a>
+    for the format syntax per datatype.</li>
+    <li><code>default</code>: the value used the first time the device starts (or when nothing
+    could be restored, see <code>broker_state</code> below).</li>
+</ul>
+
+<p>Reading and writing a property's value from your own code goes through
+<code>Property:get()</code> and <code>Property:set()</code>. To react to a controller's own
+<code>/set</code> requests, override <code>execute</code> on the property (see the example) --
+the default implementation just calls <code>Property:update()</code> immediately.</p>
+
+<p><a name="1_3_Device_lifecycle"></a></p>
+<h2>1.3 Device lifecycle</h2>
+
+<p>A device moves through <code>init</code> → <code>ready</code> on every (re)connect, following the
+Homie <code>$state</code> values; <code>device:get_state()</code> reports the current one (or <code>nil</code>
+before the device has connected at all). <code>device:stop()</code> announces
+<code>disconnected</code> and shuts the connection down cleanly.</p>
+
+<p><a name="1_4_Restoring_state_across_restarts"></a></p>
+<h2>1.4 Restoring state across restarts</h2>
+
+<p>Properties are normally reset to their <code>default</code> on every process restart.
+To instead recover the last known value from the broker's retained
+<code>.../$target</code> topics, pass <code>broker_state = &lt;seconds&gt;</code>: the device subscribes
+to those topics for that many seconds right after connecting, before falling
+back to <code>default</code> for anything it didn't hear back.</p>
+
+<p><a name="1_5_Alerts__logging_and_broadcasts"></a></p>
+<h2>1.5 Alerts, logging and broadcasts</h2>
+
+<ul>
+    <li><code>device:alert(id, message)</code> publishes a retained <code>$alert/[id]</code>; call it
+    again with no message to clear it.</li>
+    <li><code>device:log(level, message)</code> publishes a non-retained <code>$log/[level]</code>
+    (<code>level</code> is one of <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a>, <code>info</code>, <a href="https://www.lua.org/manual/5.4/manual.html#pdf-warn">warn</a>, <a href="https://www.lua.org/manual/5.4/manual.html#pdf-error">error</a>, <code>fatal</code>).</li>
+    <li>A <code>broadcast</code> table of <code>{ [topic] = handler }</code> entries lets the device react
+    to <code>$broadcast</code> messages, which any device on the same domain may send and
+    any device may receive.</li>
+</ul>
 
 
 </div> <!-- id="content" -->

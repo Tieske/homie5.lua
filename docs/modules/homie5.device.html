@@ -1,0 +1,365 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+   "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+<head>
+    <title>homie5 docs</title>
+    <link rel="stylesheet" href="../ldoc.css" type="text/css" />
+</head>
+<body>
+
+<div id="container">
+
+<div id="product">
+	<div id="product_logo"></div>
+	<div id="product_name"><big><b></b></big></div>
+	<div id="product_description"></div>
+</div> <!-- id="product" -->
+
+
+<div id="main">
+
+
+<!-- Menu -->
+
+<div id="navigation">
+<br/>
+<h1>homie5.lua</h1>
+
+
+<ul>
+  <li><a href="../index.html">Index</a></li>
+</ul>
+
+<h2>Contents</h2>
+<ul>
+<li><a href="#Functions">Functions</a></li>
+</ul>
+
+
+<h2>Modules</h2>
+<ul class="nowrap">
+  <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><strong>homie5.device</strong></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
+</ul>
+<h2>Scripts</h2>
+<ul class="nowrap">
+  <li><a href="../scripts/homie5.html">homie5</a></li>
+</ul>
+<h2>Topics</h2>
+<ul class="">
+  <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
+  <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
+  <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
+</ul>
+<h2>Examples</h2>
+<ul class="nowrap">
+  <li><a href="../examples/example1.lua.html">example1.lua</a></li>
+</ul>
+
+</div>
+
+<div id="content">
+
+<h1>Module <code>homie5.device</code></h1>
+<p>Homie device implementation.</p>
+<p> A <code>Device</code> contains <code>Node</code> instances, which in turn hold <code>Property</code>
+ instances. <code>Device</code> takes care of the Homie-specific lifecycle: the
+ <code>$state</code> FSM, publishing <code>$description</code> and retained values, subscribing
+ to <code>/set</code> and broadcast topics, and restoring state from the broker.</p>
+
+
+<h2><a href="#Functions">Functions</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#Device.new">Device.new (opts)</a></td>
+	<td class="summary">Instantiate a new Homie device.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:__init">Device:__init ()</a></td>
+	<td class="summary">Initializer, called upon instantiation.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:alert">Device:alert (id[, message])</a></td>
+	<td class="summary">Publishes (or clears) a device alert on <code>$alert/[id]</code>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:get_description">Device:get_description ()</a></td>
+	<td class="summary">Returns the JSON structure describing the device, for <code>$description</code>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:get_state">Device:get_state ()</a></td>
+	<td class="summary">Returns the device's current <code>$state</code> (one of <code>Device.states</code>), or <code>nil</code> if it
+ has never connected yet.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:log">Device:log (level, message)</a></td>
+	<td class="summary">Publishes a non-retained log message on <code>$log/[level]</code>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:start">Device:start ()</a></td>
+	<td class="summary">Starts the device.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:stop">Device:stop ()</a></td>
+	<td class="summary">Stops the device cleanly: announces <code>$state = disconnected</code>, then shuts
+ down the MQTT client (which disables any further reconnects).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:verify_initial_values">Device:verify_initial_values ()</a></td>
+	<td class="summary">Method to verify initial values.</td>
+	</tr>
+</table>
+
+<br/>
+<br/>
+
+
+    <h2 class="section-header "><a name="Functions"></a>Functions</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "Device.new"></a>
+    <strong>Device.new (opts)</strong>
+    </dt>
+    <dd>
+    Instantiate a new Homie device.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">opts</span> Options table to create the instance from.
+        <ul>
+        <li><span class="parameter">domain</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         base domain
+         (<em>default</em> "homie")
+        </li>
+        <li><span class="parameter">id</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         device id. Defaults to <code>homie-lua-xxxxxxx</code> randomized.
+         (<em>optional</em>)
+        </li>
+        <li><span class="parameter">uri</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the mqtt broker uri to connect to.
+         (<em>optional</em>)
+        </li>
+        <li><span class="parameter">connector</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         a luamqtt connector prototype (see <code>mqtt.client</code>);
+ lets tests drive the device against <code>busted-luamqttt</code>'s <code>FakeBroker4</code> instead of a real broker.
+         (<em>optional</em>)
+        </li>
+        <li><span class="parameter">version</span>
+            <span class="types"><span class="type">number</span></span>
+         the MQTT protocol version to use (luamqtt's <code>mqtt.client</code>
+ option); Homie itself always runs MQTT 3.1.1, so leave this unset in production code --
+ it exists only as a test seam.
+         (<em>optional</em>)
+        </li>
+        </li></ul>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">Device</span></span>
+        new device object.
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:__init"></a>
+    <strong>Device:__init ()</strong>
+    </dt>
+    <dd>
+    Initializer, called upon instantiation.
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:alert"></a>
+    <strong>Device:alert (id[, message])</strong>
+    </dt>
+    <dd>
+    Publishes (or clears) a device alert on <code>$alert/[id]</code>.
+ Publishing with no <code>message</code> (or an empty one) clears the alert -- MQTT clears
+ a retained topic by publishing an empty, retained payload to it.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">id</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the alert id
+        </li>
+        <li><span class="parameter">message</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the alert message; omit to clear the alert
+         (<em>optional</em>)
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">true</span>, <span class="type">packet_id</span> or <span class="type">false</span></span>
+        ok, or false+err; see <code>mqtt.client:publish</code>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:get_description"></a>
+    <strong>Device:get_description ()</strong>
+    </dt>
+    <dd>
+    Returns the JSON structure describing the device, for <code>$description</code>.
+
+
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+
+
+
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:get_state"></a>
+    <strong>Device:get_state ()</strong>
+    </dt>
+    <dd>
+    Returns the device's current <code>$state</code> (one of <code>Device.states</code>), or <code>nil</code> if it
+ has never connected yet.
+
+
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a> or <span class="type">nil</span></span>
+
+
+
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:log"></a>
+    <strong>Device:log (level, message)</strong>
+    </dt>
+    <dd>
+    Publishes a non-retained log message on <code>$log/[level]</code>.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">level</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         one of "debug", "info", "warn", "error", "fatal"
+        </li>
+        <li><span class="parameter">message</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the message to log
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">true</span>, <span class="type">packet_id</span> or <span class="type">false</span></span>
+        ok, or false+err; see <code>mqtt.client:publish</code>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:start"></a>
+    <strong>Device:start ()</strong>
+    </dt>
+    <dd>
+    Starts the device.  Hooks up the MQTT event handlers and adds the client to
+ the Copas MQTT loop. The device will connect, go through its init sequence
+ (publishing <code>$description</code> and subscriptions, recovering state from the
+ broker if configured to), reach <code>ready</code>, and reconnect automatically on
+ connection loss.
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:stop"></a>
+    <strong>Device:stop ()</strong>
+    </dt>
+    <dd>
+    Stops the device cleanly: announces <code>$state = disconnected</code>, then shuts
+ down the MQTT client (which disables any further reconnects).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Device:verify_initial_values"></a>
+    <strong>Device:verify_initial_values ()</strong>
+    </dt>
+    <dd>
+    Method to verify initial values.  Can be used to verify values received from
+ the broker, or to just initialize values. When this returns the values must be in
+ a consistent state. This is only called on device start, not on reconnects.
+ Default behaviour is to keep existing state.
+
+
+
+
+
+
+
+</dd>
+</dl>
+
+
+</div> <!-- id="content" -->
+</div> <!-- id="main" -->
+<div id="about">
+<i>generated by <a href="http://github.com/lunarmodules/ldoc">LDoc 1.5.0</a></i>
+</div> <!-- id="about" -->
+</div> <!-- id="container" -->
+</body>
+</html>

@@ -1,0 +1,648 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+   "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+<head>
+    <title>homie5 docs</title>
+    <link rel="stylesheet" href="../ldoc.css" type="text/css" />
+</head>
+<body>
+
+<div id="container">
+
+<div id="product">
+	<div id="product_logo"></div>
+	<div id="product_name"><big><b></b></big></div>
+	<div id="product_description"></div>
+</div> <!-- id="product" -->
+
+
+<div id="main">
+
+
+<!-- Menu -->
+
+<div id="navigation">
+<br/>
+<h1>homie5.lua</h1>
+
+
+<ul>
+  <li><a href="../index.html">Index</a></li>
+</ul>
+
+<h2>Contents</h2>
+<ul>
+<li><a href="#Functions">Functions</a></li>
+<li><a href="#Fields">Fields</a></li>
+</ul>
+
+
+<h2>Modules</h2>
+<ul class="nowrap">
+  <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><strong>homie5.property</strong></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
+</ul>
+<h2>Scripts</h2>
+<ul class="nowrap">
+  <li><a href="../scripts/homie5.html">homie5</a></li>
+</ul>
+<h2>Topics</h2>
+<ul class="">
+  <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
+  <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
+  <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
+</ul>
+<h2>Examples</h2>
+<ul class="nowrap">
+  <li><a href="../examples/example1.lua.html">example1.lua</a></li>
+</ul>
+
+</div>
+
+<div id="content">
+
+<h1>Module <code>homie5.property</code></h1>
+<p>Homie property implementation.</p>
+<p> A <code>Property</code> belongs to a <code>Node</code>, and holds a single value of a Homie
+ datatype. See <a href="../modules/homie5.device.html#">homie5.device</a> for how properties are declared.</p>
+
+
+<h2><a href="#Functions">Functions</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#Property:execute">Property:execute (value[, remote=false])</a></td>
+	<td class="summary">Local application code should implement this method for settable properties.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:get">Property:get ()</a></td>
+	<td class="summary">Gets the current value.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:get_description">Property:get_description ()</a></td>
+	<td class="summary">Returns a newly built description table of the property, for the device's <code>$description</code>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:pack">Property:pack (value)</a></td>
+	<td class="summary">Serializes a value to send over MQTT.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:rset">Property:rset (pvalue)</a></td>
+	<td class="summary">Called when remotely setting the value, through the MQTT topic.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:set">Property:set (value)</a></td>
+	<td class="summary">Local application code can set a value through this method.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:unpack">Property:unpack (value)</a></td>
+	<td class="summary">Deserializes a value received over MQTT.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:update">Property:update (value[, force=false])</a></td>
+	<td class="summary">Validates the value and updates <a href="../modules/homie5.property.html#Property.value">Property.value</a>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:validate">Property:validate (value)</a></td>
+	<td class="summary">Checks an (unpacked) value.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property:values_same">Property:values_same (value1, value2)</a></td>
+	<td class="summary">Compares 2 (unpacked) values for equality.</td>
+	</tr>
+</table>
+<h2><a href="#Fields">Fields</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#Property.datatype">Property.datatype</a></td>
+	<td class="summary">The property datatype (string, read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.device">Property.device</a></td>
+	<td class="summary">The owning <code>Device</code> of the property (read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.format">Property.format</a></td>
+	<td class="summary">The property format (string, read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.id">Property.id</a></td>
+	<td class="summary">The property id, as it appears in the MQTT topic (string, read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.node">Property.node</a></td>
+	<td class="summary">The owning <code>Node</code> of the property (read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.retained">Property.retained</a></td>
+	<td class="summary">Is the property a <a href="../modules/homie5.property.html#Property.retained">retained</a> value?</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.settable">Property.settable</a></td>
+	<td class="summary">Is the property a <a href="../modules/homie5.property.html#Property.settable">settable</a> value?</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.super">Property.super</a></td>
+	<td class="summary">The ancestor class (read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.topic">Property.topic</a></td>
+	<td class="summary">The MQTT topic for the property (string, read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.unit">Property.unit</a></td>
+	<td class="summary">The property unit (string, read-only).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Property.value">Property.value</a></td>
+	<td class="summary">The value of the property, do not use.</td>
+	</tr>
+</table>
+
+<br/>
+<br/>
+
+
+    <h2 class="section-header "><a name="Functions"></a>Functions</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "Property:execute"></a>
+    <strong>Property:execute (value[, remote=false])</strong>
+    </dt>
+    <dd>
+    Local application code should implement this method for settable properties.
+ Implement actual changing device behaviour here
+ by overriding. When overriding, it should call <a href="../modules/homie5.property.html#Property:update">Property:update</a> and return success or failure.</p>
+
+<p> If the method is an instantaneous action, then it can immediately call <a href="../modules/homie5.property.html#Property:update">Property:update</a>.
+ However, if the change takes some time, then the method should start a task that will
+ (repeatedly) call <a href="../modules/homie5.property.html#Property:update">Property:update</a> with actual status updates.</p>
+
+<p> Default just calls <a href="../modules/homie5.property.html#Property:update">Property:update</a> with the given value.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value</span>
+         the (unpacked and validated) value to set
+        </li>
+        <li><span class="parameter">remote</span>
+            <span class="types"><span class="type">bool</span></span>
+         if truthy, the change came in over MQTT (via <a href="../modules/homie5.property.html#Property:rset">Property:rset</a>)
+         (<em>default</em> false)
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        truthy on success or falsy+error
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property:get"></a>
+    <strong>Property:get ()</strong>
+    </dt>
+    <dd>
+    Gets the current value. </p>
+
+<p> <em>NOTE</em>: during initialization of a device this can return <code>nil</code>!
+
+
+
+    <h3>Returns:</h3>
+    <ol>
+
+        the (unpacked) value
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.property.html#Property:unpack">Property:unpack</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Property:get_description"></a>
+    <strong>Property:get_description ()</strong>
+    </dt>
+    <dd>
+    Returns a newly built description table of the property, for the device's <code>$description</code>.
+
+
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+
+
+
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property:pack"></a>
+    <strong>Property:pack (value)</strong>
+    </dt>
+    <dd>
+    Serializes a value to send over MQTT.
+ Override in case of (de)serialization needs. Since this method is only called after
+ <a href="../modules/homie5.property.html#Property:validate">Property:validate</a>, it should always succeed. Any reason for not succeeding should
+ be handled when validating.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value</span>
+         the unpacked value to be serialized into a string
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        packed value (string), or nil+err on failure
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.property.html#Property:unpack">Property:unpack</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Property:rset"></a>
+    <strong>Property:rset (pvalue)</strong>
+    </dt>
+    <dd>
+    Called when remotely setting the value, through the MQTT topic.
+ There should be no need to override this method.
+ This executes: <a href="../modules/homie5.property.html#Property:unpack">Property:unpack</a>, <a href="../modules/homie5.property.html#Property:validate">Property:validate</a>, <a href="../modules/homie5.property.html#Property:set">Property:set</a>, in that order.
+ Logs an error if something is wrong, and doesn't change the value in that case.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">pvalue</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         string, the packed value as received.
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        <code>true</code> or <code>nil+err</code>
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.property.html#Property:set">Property:set</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Property:set"></a>
+    <strong>Property:set (value)</strong>
+    </dt>
+    <dd>
+    Local application code can set a value through this method.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value</span>
+         the (unpacked) value to set
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        truthy on success or falsy+error
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property:unpack"></a>
+    <strong>Property:unpack (value)</strong>
+    </dt>
+    <dd>
+    Deserializes a value received over MQTT.
+ Override in case of (de)serialization needs.</p>
+
+<p> <em>NOTE</em>: check return values!! <code>nil</code> is a valid value, so check 2nd return value for errors.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         string value to unpack/deserialize
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        any type of value (including <code>nil</code>), returns an error string as 2nd value on errors.
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.property.html#Property:unpack">Property:unpack</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Property:update"></a>
+    <strong>Property:update (value[, force=false])</strong>
+    </dt>
+    <dd>
+    Validates the value and updates <a href="../modules/homie5.property.html#Property.value">Property.value</a>.  Will send the MQTT update message. No need to
+ override.</p>
+
+<p> <em>NOTE</em>: if the property is NOT 'retained', then <code>force</code> will always be set to <code>true</code>.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value</span>
+         the new (unpacked) value to set
+        </li>
+        <li><span class="parameter">force</span>
+            <span class="types"><span class="type">bool</span></span>
+         set to truthy to always send an update, even if unchanged.
+         (<em>default</em> false)
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        true, or nil+error
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property:validate"></a>
+    <strong>Property:validate (value)</strong>
+    </dt>
+    <dd>
+    Checks an (unpacked) value.  Base implementation
+ only checks format. Override for more validation checks.
+ This also implements minor updates of the values, e.g. when a value is numeric
+ and a <code>step</code> is provided in the format, the value will be rounded to the nearest step.
+ Or truthy/falsy input for a boolean type that will be converted to a boolean value.
+ For color values it will return only a single type, based on precedence set. If the
+ value is an XYZ value, only 2 need to be present, the third will be calculated and added.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value</span>
+         the (unpacked) value to validate
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        <a href="../modules/homie5.property.html#Property.value">value</a> if ok, <code>nil+err</code> if not. The value returned can be falsy, so check the 2nd
+ return value for errors!
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property:values_same"></a>
+    <strong>Property:values_same (value1, value2)</strong>
+    </dt>
+    <dd>
+    Compares 2 (unpacked) values for equality.  If old and new values are equal,
+ no updates need to be transmitted. If values are unpacked into complex structures
+ override this to check for equality.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">value1</span>
+         the (unpacked) value to compare with the 2nd
+        </li>
+        <li><span class="parameter">value2</span>
+         the (unpacked) value to compare with the 1st
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+        boolean
+    </ol>
+
+
+
+
+</dd>
+</dl>
+    <h2 class="section-header "><a name="Fields"></a>Fields</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "Property.datatype"></a>
+    <strong>Property.datatype</strong>
+    </dt>
+    <dd>
+    The property datatype (string, read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.device"></a>
+    <strong>Property.device</strong>
+    </dt>
+    <dd>
+    The owning <code>Device</code> of the property (read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.format"></a>
+    <strong>Property.format</strong>
+    </dt>
+    <dd>
+    The property format (string, read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.id"></a>
+    <strong>Property.id</strong>
+    </dt>
+    <dd>
+    The property id, as it appears in the MQTT topic (string, read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.node"></a>
+    <strong>Property.node</strong>
+    </dt>
+    <dd>
+    The owning <code>Node</code> of the property (read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.retained"></a>
+    <strong>Property.retained</strong>
+    </dt>
+    <dd>
+    Is the property a <a href="../modules/homie5.property.html#Property.retained">retained</a> value?  (boolean, read-only)
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.settable"></a>
+    <strong>Property.settable</strong>
+    </dt>
+    <dd>
+    Is the property a <a href="../modules/homie5.property.html#Property.settable">settable</a> value?  (boolean, read-only)
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.super"></a>
+    <strong>Property.super</strong>
+    </dt>
+    <dd>
+    The ancestor class (read-only).  Useful when overriding methods, and needing access to
+ the original methods.
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.topic"></a>
+    <strong>Property.topic</strong>
+    </dt>
+    <dd>
+    The MQTT topic for the property (string, read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.unit"></a>
+    <strong>Property.unit</strong>
+    </dt>
+    <dd>
+    The property unit (string, read-only).
+
+
+
+
+
+
+
+</dd>
+    <dt>
+    <a name = "Property.value"></a>
+    <strong>Property.value</strong>
+    </dt>
+    <dd>
+    The value of the property, do not use.  Please use <a href="../modules/homie5.property.html#Property:get">Property:get</a> and <a href="../modules/homie5.property.html#Property:set">Property:set</a> to
+ read/write the value.
+
+
+
+
+
+
+
+</dd>
+</dl>
+
+
+</div> <!-- id="content" -->
+</div> <!-- id="main" -->
+<div id="about">
+<i>generated by <a href="http://github.com/lunarmodules/ldoc">LDoc 1.5.0</a></i>
+</div> <!-- id="about" -->
+</div> <!-- id="container" -->
+</body>
+</html>
