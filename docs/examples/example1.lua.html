@@ -24,7 +24,7 @@
 
 <div id="navigation">
 <br/>
-<h1>homie-five</h1>
+<h1>homie5.lua</h1>
 
 
 <ul>
@@ -40,6 +40,12 @@
 <h2>Modules</h2>
 <ul class="nowrap">
   <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
 </ul>
 <h2>Scripts</h2>
 <ul class="nowrap">
@@ -48,7 +54,7 @@
 <h2>Topics</h2>
 <ul class="">
   <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
-  <li><a href="../topics/02-advanced.md.html">2. Advanced topic</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
   <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
   <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
 </ul>
@@ -59,14 +65,61 @@
 
     <h2>example1.lua</h2>
 <pre>
-<span class="comment">-- example to add to documentation
+<span class="comment">-- Example: a minimal thermostat device, with one settable property.
+</span><span class="comment">--
+</span><span class="comment">-- Connects to a local MQTT broker, publishes its Homie 5 description and
+</span><span class="comment">-- state, and lets a controller change its target temperature through
+</span><span class="comment">-- "homie/5/thermostat/room/target-temp/set".
+</span><span class="comment">--
+</span><span class="comment">-- Run a broker first, e.g.: docker run --rm -p 1883:1883 eclipse-mosquitto:2
 </span>
-<span class="keyword">for</span> key, value <span class="keyword">in</span> <span class="global">pairs</span>(_G) <span class="keyword">do</span>
-  <span class="keyword">if</span> key:<span class="function-name">sub</span>(<span class="number">1</span>,<span class="number">1</span>) == <span class="string">"_"</span> <span class="keyword">and</span> <span class="global">type</span>(value) == <span class="string">"string"</span> <span class="keyword">then</span>
-    key = key:<span class="function-name">match</span>(<span class="string">"^_+(.+)$"</span>)
-    <span class="global">print</span>(key, value)
+<span class="keyword">local</span> copas = <span class="global">require</span> <span class="string">"copas"</span>
+<span class="keyword">local</span> Device = <span class="global">require</span> <span class="string">"homie5.device"</span>
+
+<span class="keyword">local</span> device = Device.<span class="function-name">new</span> {
+  id = <span class="string">"thermostat"</span>,
+  uri = <span class="string">"localhost:1883"</span>,
+  homie = <span class="string">"5.0"</span>,
+  name = <span class="string">"Example Thermostat"</span>,
+
+  nodes = {
+    room = {
+      name = <span class="string">"Room"</span>,
+      properties = {
+        temperature = {
+          name = <span class="string">"Current temperature"</span>, datatype = <span class="string">"float"</span>, unit = <span class="string">"°C"</span>, default = <span class="number">21.0</span>,
+        },
+        [<span class="string">"target-temp"</span>] = {
+          name = <span class="string">"Target temperature"</span>, datatype = <span class="string">"float"</span>, unit = <span class="string">"°C"</span>,
+          settable = <span class="keyword">true</span>, default = <span class="number">21.0</span>, format = <span class="string">"5:30"</span>,
+
+          <span class="comment">-- called whenever a controller publishes to ".../target-temp/set"
+</span>          execute = <span class="keyword">function</span>(self, value, remote)
+            <span class="global">print</span>((<span class="string">"target temperature set to %.1f (remote: %s)"</span>):<span class="function-name">format</span>(value, <span class="global">tostring</span>(remote)))
+            <span class="keyword">return</span> self:<span class="function-name">update</span>(value)
+          <span class="keyword">end</span>,
+        },
+      },
+    },
+  },
+}
+
+device:<span class="function-name">start</span>()
+
+<span class="comment">-- simulate the room slowly drifting towards its target, once a minute
+</span>copas.<span class="function-name">addthread</span>(<span class="keyword">function</span>()
+  <span class="keyword">local</span> room = device.nodes.room
+  <span class="keyword">while</span> <span class="keyword">true</span> <span class="keyword">do</span>
+    copas.<span class="function-name">pause</span>(<span class="number">60</span>)
+    <span class="keyword">local</span> current = room.properties.temperature:<span class="function-name">get</span>()
+    <span class="keyword">local</span> target = room.properties[<span class="string">"target-temp"</span>]:<span class="function-name">get</span>()
+    <span class="keyword">if</span> current <span class="keyword">and</span> target <span class="keyword">then</span>
+      room.properties.temperature:<span class="function-name">set</span>(current + (target - current) * <span class="number">0.1</span>)
+    <span class="keyword">end</span>
   <span class="keyword">end</span>
-<span class="keyword">end</span></pre>
+<span class="keyword">end</span>)
+
+copas.<span class="function-name">loop</span>()</pre>
 
 
 </div> <!-- id="content" -->

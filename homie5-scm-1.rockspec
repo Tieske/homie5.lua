@@ -2,7 +2,7 @@ local package_name = "homie5"
 local package_version = "scm"
 local rockspec_revision = "1"
 local github_account_name = "Tieske"
-local github_repo_name = "homie-five"
+local github_repo_name = "homie5.lua"
 
 
 package = package_name

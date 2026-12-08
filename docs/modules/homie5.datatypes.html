@@ -1,0 +1,237 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+   "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+<head>
+    <title>homie5 docs</title>
+    <link rel="stylesheet" href="../ldoc.css" type="text/css" />
+</head>
+<body>
+
+<div id="container">
+
+<div id="product">
+	<div id="product_logo"></div>
+	<div id="product_name"><big><b></b></big></div>
+	<div id="product_description"></div>
+</div> <!-- id="product" -->
+
+
+<div id="main">
+
+
+<!-- Menu -->
+
+<div id="navigation">
+<br/>
+<h1>homie5.lua</h1>
+
+
+<ul>
+  <li><a href="../index.html">Index</a></li>
+</ul>
+
+<h2>Contents</h2>
+<ul>
+<li><a href="#Functions">Functions</a></li>
+<li><a href="#Tables">Tables</a></li>
+</ul>
+
+
+<h2>Modules</h2>
+<ul class="nowrap">
+  <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><strong>homie5.datatypes</strong></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
+</ul>
+<h2>Scripts</h2>
+<ul class="nowrap">
+  <li><a href="../scripts/homie5.html">homie5</a></li>
+</ul>
+<h2>Topics</h2>
+<ul class="">
+  <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
+  <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
+  <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
+</ul>
+<h2>Examples</h2>
+<ul class="nowrap">
+  <li><a href="../examples/example1.lua.html">example1.lua</a></li>
+</ul>
+
+</div>
+
+<div id="content">
+
+<h1>Module <code>homie5.datatypes</code></h1>
+<p>Per-datatype (de)serialization and validation for Homie 5 properties.</p>
+<p> Each Homie datatype has 3 functions here: <code>unpack</code> (wire string → Lua value),
+ <a href="../modules/homie5.validate.html">validate</a> (checks/normalizes a Lua value, e.g. step-rounding or format checks),
+ and <code>pack</code> (Lua value → wire string). <code>Property</code> dispatches to these by
+ <code>datatype</code>; see <a href="../modules/homie5.property.html#">homie5.property</a>.</p>
+
+<p> <code>datetime</code> is not implemented yet (tracked as future work) -- all three of
+ its functions return <code>nil, &quot;datatype &apos;datetime&apos; is not implemented yet&quot;</code>.</p>
+
+<p> <code>json</code> only validates that a value parses/encodes as JSON -- it does not
+ enforce a JSON Schema against <code>format</code> (unlike some other Homie
+ implementations). Schema enforcement may be added later as an opt-in.</p>
+
+
+<h2><a href="#Functions">Functions</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#validate_format">validate_format (datatype, format)</a></td>
+	<td class="summary">Validates a <code>format</code> string for a given datatype.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#values_same">values_same (datatype, value1, value2)</a></td>
+	<td class="summary">Compares 2 (unpacked) values of the given datatype for equality.</td>
+	</tr>
+</table>
+<h2><a href="#Tables">Tables</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#DEFAULT_FORMATS">DEFAULT_FORMATS</a></td>
+	<td class="summary">Default <code>format</code> values per datatype, when a property declares none.</td>
+	</tr>
+</table>
+
+<br/>
+<br/>
+
+
+    <h2 class="section-header "><a name="Functions"></a>Functions</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "validate_format"></a>
+    <strong>validate_format (datatype, format)</strong>
+    </dt>
+    <dd>
+    Validates a <code>format</code> string for a given datatype.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">datatype</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         MUST be a valid datatype, not validated here
+        </li>
+        <li><span class="parameter">format</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the format string to validate
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        the (unchanged) format string
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "values_same"></a>
+    <strong>values_same (datatype, value1, value2)</strong>
+    </dt>
+    <dd>
+    Compares 2 (unpacked) values of the given datatype for equality.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">datatype</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the Homie datatype of both values
+        </li>
+        <li><span class="parameter">value1</span>
+         the (unpacked) value to compare with the 2nd
+        </li>
+        <li><span class="parameter">value2</span>
+         the (unpacked) value to compare with the 1st
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">boolean</span></span>
+
+
+
+    </ol>
+
+
+
+
+</dd>
+</dl>
+    <h2 class="section-header "><a name="Tables"></a>Tables</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "DEFAULT_FORMATS"></a>
+    <strong>DEFAULT_FORMATS</strong>
+    </dt>
+    <dd>
+    Default <code>format</code> values per datatype, when a property declares none.
+ Datatypes not listed here either don't use <code>format</code> (<a href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a>, <code>datetime</code>)
+ or require one to be given explicitly (<code>enum</code>, <code>color</code>).
+
+
+    <h3>Fields:</h3>
+    <ul>
+        <li><span class="parameter">integer</span>
+
+
+
+        </li>
+        <li><span class="parameter">float</span>
+
+
+
+        </li>
+        <li><span class="parameter">boolean</span>
+
+
+
+        </li>
+    </ul>
+
+
+
+
+
+</dd>
+</dl>
+
+
+</div> <!-- id="content" -->
+</div> <!-- id="main" -->
+<div id="about">
+<i>generated by <a href="http://github.com/lunarmodules/ldoc">LDoc 1.5.0</a></i>
+</div> <!-- id="about" -->
+</div> <!-- id="container" -->
+</body>
+</html>

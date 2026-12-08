@@ -1,4 +1,4 @@
-project='homie-five'
+project='homie5.lua'
 title='homie5 docs'
 description='Homie 5 implementation in Lua'
 

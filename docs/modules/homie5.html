@@ -24,7 +24,7 @@
 
 <div id="navigation">
 <br/>
-<h1>homie-five</h1>
+<h1>homie5.lua</h1>
 
 
 <ul>
@@ -36,6 +36,12 @@
 <h2>Modules</h2>
 <ul class="nowrap">
   <li><strong>homie5</strong></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
 </ul>
 <h2>Scripts</h2>
 <ul class="nowrap">
@@ -44,7 +50,7 @@
 <h2>Topics</h2>
 <ul class="">
   <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
-  <li><a href="../topics/02-advanced.md.html">2. Advanced topic</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
   <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
   <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
 </ul>
@@ -58,8 +64,11 @@
 <div id="content">
 
 <h1>Module <code>homie5</code></h1>
-<p>This module does something.</p>
-<p> Explain some basics, or the design.</p>
+<p>Homie 5 device implementation in Lua.</p>
+<p> Build a Homie 5 (IoT-over-MQTT convention) device by declaring a nested
+ table of <code>Device.nodes[...].properties[...]</code>, then calling <code>Device.new</code>.
+ See <a href="../modules/homie5.device.html#">homie5.device</a> for the full <code>Device</code>/<code>Node</code>/<code>Property</code> API, and
+ <code>examples/</code> for a complete, runnable device declaration.</p>
     <h3>Info:</h3>
     <ul>
         <li><strong>Copyright</strong>: Copyright (c) 2026-2026 Thijs Schreijer</li>

@@ -24,25 +24,38 @@
 
 <div id="navigation">
 <br/>
-<h1>homie-five</h1>
+<h1>homie5.lua</h1>
 
 
 <ul>
   <li><a href="../index.html">Index</a></li>
 </ul>
 
+<h2>Contents</h2>
+<ul>
+<li><a href="#2_1_Testing_your_own_device">2.1 Testing your own device </a></li>
+<li><a href="#2_2_Overriding__execute__vs___update_">2.2 Overriding `execute` vs. `update` </a></li>
+<li><a href="#2_3_What_s_not_implemented_yet">2.3 What's not implemented yet </a></li>
+<li><a href="#2_4_Logging">2.4 Logging </a></li>
+</ul>
 
 
 <h2>Topics</h2>
 <ul class="">
   <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
-  <li><strong>2. Advanced topic</strong></li>
+  <li><strong>2. Advanced topics</strong></li>
   <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
   <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
 </ul>
 <h2>Modules</h2>
 <ul class="nowrap">
   <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
 </ul>
 <h2>Scripts</h2>
 <ul class="nowrap">
@@ -58,9 +71,66 @@
 <div id="content">
 
 
-<h1>2. Advanced topic</h1>
+<h1>2. Advanced topics</h1>
 
-<p>some advanced information</p>
+<p><a name="2_1_Testing_your_own_device"></a></p>
+<h2>2.1 Testing your own device</h2>
+
+<p><a href="../modules/homie5.device.html#Device.new">homie5.device.new</a> accepts a <code>connector</code> option -- the same seam
+<a href="https://github.com/Tieske/busted-luamqttt">busted-luamqttt</a> uses to drive a
+device against an in-process fake broker instead of a real one:</p>
+
+
+<pre>
+<span class="keyword">local</span> FakeBroker4 = <span class="global">require</span> <span class="string">"busted-luamqttt.fake_broker4"</span>
+<span class="keyword">local</span> broker = FakeBroker4.<span class="function-name">new</span>()
+
+<span class="keyword">local</span> device = Device.<span class="function-name">new</span> {
+  id = <span class="string">"test-device"</span>,
+  uri = <span class="string">"fake-broker"</span>,           <span class="comment">-- required by luamqtt, but unused by the fake connector
+</span>  connector = broker:<span class="function-name">connector</span>(),
+  homie = <span class="string">"5.0"</span>,
+  name = <span class="string">"Test Device"</span>,
+  nodes = { ... },
+}
+</pre>
+
+
+<p>See this project's own <code>spec/06-device_spec.lua</code> for worked examples, and
+<code>spec/07-conformance_spec.lua</code> for the handful of scenarios (retained-message
+delivery, restoring state across a reconnect) that need a real broker, via
+<code>busted-luamqttt.real_broker</code>.</p>
+
+<p><a name="2_2_Overriding__execute__vs___update_"></a></p>
+<h2>2.2 Overriding <code>execute</code> vs. <code>update</code></h2>
+
+<p><code>Property:update(value)</code> is the low-level call: it validates, checks whether
+the value actually changed, and publishes if so. `Property:execute(value,
+remote)` sits above it and is what actually runs when a value is set --
+locally (<code>Property:set()</code>) or remotely (through <code>.../set</code>, with `remote =
+true<code>). Override </code>execute` when setting a property should <em>do</em> something
+(e.g. drive real hardware) rather than just record a new value; call
+<code>self:update(...)</code> once that's done (possibly more than once, for a
+long-running change -- see <a href="../modules/homie5.property.html#">homie5.property</a>).</p>
+
+<p><a name="2_3_What_s_not_implemented_yet"></a></p>
+<h2>2.3 What's not implemented yet</h2>
+
+<ul>
+    <li>The <code>datetime</code> datatype.</li>
+    <li>The <code>sleeping</code> device state.</li>
+    <li>Device hierarchy (<code>root</code>/<code>parent</code>/<code>children</code>).</li>
+    <li>An outgoing send-queue for values set while disconnected -- property
+    updates made while offline are simply dropped, not queued.</li>
+</ul>
+
+<p><a name="2_4_Logging"></a></p>
+<h2>2.4 Logging</h2>
+
+<p><a href="../scripts/homie5.html#">homie5</a> logs through <a href="https://github.com/lunarmodules/lualogging">LuaLogging</a>'s
+default logger. Configure that logger (level, appender, ...) the way you
+would for any other LuaLogging-based library; <a href="../scripts/homie5.html#">homie5</a> itself doesn't touch
+the logging configuration beyond calling <code>require(&quot;logging&quot;).defaultLogger()</code>.</p>
 
 
 </div> <!-- id="content" -->
