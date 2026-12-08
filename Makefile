@@ -9,7 +9,12 @@ ROCKSPEC:=${ROCK_NAME}-${SCM_LABEL}-${ROCK_REV}.rockspec
 TAB=$(shell printf "\t")
 
 # dev/test dependencies; versions can be pinned. Example: "ldoc 1.4.6"
-DEV_ROCKS = "busted" "luacheck" "ldoc" "luacov"
+DEV_ROCKS = "busted" "luacheck" "ldoc" "luacov" "busted-copas >= 0.1.0"
+
+# busted-luamqttt isn't published to LuaRocks yet (see the Homie 5 ecosystem
+# plan's "LuaRocks publishing deferred" decision), so it can't go in DEV_ROCKS
+# -- install it straight from its rockspec on GitHub instead.
+BUSTED_LUAMQTTT_ROCKSPEC = https://raw.githubusercontent.com/Tieske/busted-luamqttt/main/busted-luamqttt-scm-1.rockspec
 
 
 target_not_specified: help
@@ -93,6 +98,8 @@ dev: luarocks deps
 	@for rock in $(DEV_ROCKS) ; do \
 	  (luarocks list --porcelain $$rock | grep -q "installed") || (luarocks install $$rock || exit 1); \
 	done;
+	@(luarocks list --porcelain busted-luamqttt | grep -q "installed") || \
+	  (luarocks install $(BUSTED_LUAMQTTT_ROCKSPEC) || exit 1)
 
 
 .PHONY: clean_doc

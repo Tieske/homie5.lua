@@ -1,3 +1,85 @@
 # 1. Introduction
 
-## 1.1 Paragraph
+`homie5` is a Lua implementation of a [Homie 5.0](https://homieiot.github.io/)
+device: the side that exposes nodes and properties over MQTT, not a
+controller or discovery client.
+
+## 1.1 Declaring a device
+
+A device is a plain table of nodes, which are plain tables of properties,
+passed to `homie5.device.new`:
+
+```lua
+local Device = require "homie5.device"
+
+local device = Device.new {
+  id = "thermostat",       -- becomes the MQTT topic segment
+  uri = "localhost:1883",  -- the broker to connect to
+  homie = "5.0",
+  name = "Example Thermostat",
+
+  nodes = {
+    room = {
+      name = "Room",
+      properties = {
+        temperature = { name = "Current temperature", datatype = "float", unit = "°C" },
+        ["target-temp"] = {
+          name = "Target temperature", datatype = "float", settable = true, default = 21.0,
+        },
+      },
+    },
+  },
+}
+
+device:start()
+```
+
+`device:start()` hooks the device into the [copas](https://github.com/lunarmodules/copas)
+event loop (via `mqtt.loop`); run `copas.loop()` afterwards to actually connect
+and keep the device running. See `examples/example1.lua.html` for a complete,
+runnable example.
+
+## 1.2 Properties
+
+Each property declaration accepts (see `homie5.property`):
+
+* `datatype` (required): one of `string`, `integer`, `float`, `boolean`,
+  `enum`, `color`, `duration` or `json` (`datetime` is not implemented yet).
+* `settable` (default `false`): whether a controller may change it, via
+  `.../set`.
+* `retained` (default `true`): whether the value survives a disconnect/restart
+  on the broker.
+* `unit`, `format`: see the [Homie specification](https://homieiot.github.io/)
+  for the format syntax per datatype.
+* `default`: the value used the first time the device starts (or when nothing
+  could be restored, see `broker_state` below).
+
+Reading and writing a property's value from your own code goes through
+`Property:get()` and `Property:set()`. To react to a controller's own
+`/set` requests, override `execute` on the property (see the example) --
+the default implementation just calls `Property:update()` immediately.
+
+## 1.3 Device lifecycle
+
+A device moves through `init` → `ready` on every (re)connect, following the
+Homie `$state` values; `device:get_state()` reports the current one (or `nil`
+before the device has connected at all). `device:stop()` announces
+`disconnected` and shuts the connection down cleanly.
+
+## 1.4 Restoring state across restarts
+
+Properties are normally reset to their `default` on every process restart.
+To instead recover the last known value from the broker's retained
+`.../$target` topics, pass `broker_state = <seconds>`: the device subscribes
+to those topics for that many seconds right after connecting, before falling
+back to `default` for anything it didn't hear back.
+
+## 1.5 Alerts, logging and broadcasts
+
+* `device:alert(id, message)` publishes a retained `$alert/[id]`; call it
+  again with no message to clear it.
+* `device:log(level, message)` publishes a non-retained `$log/[level]`
+  (`level` is one of `debug`, `info`, `warn`, `error`, `fatal`).
+* A `broadcast` table of `{ [topic] = handler }` entries lets the device react
+  to `$broadcast` messages, which any device on the same domain may send and
+  any device may receive.

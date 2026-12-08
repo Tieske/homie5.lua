@@ -24,7 +24,14 @@ description = {
 }
 
 dependencies = {
-  "lua >= 5.1, < 5.6",
+  "lua >= 5.2, < 5.6",
+  "copas >= 4.12",
+  "luamqttt >= 1.0.4",
+  "statemachine >= 0.1.0",
+  "mediator2 >= 2.0.0",
+  "lualogging >= 1.6",
+  "penlight ~> 1",
+  "lua-cjson >= 2.1",
 }
 
 build = {
@@ -32,6 +39,13 @@ build = {
 
   modules = {
     ["homie5.init"] = "src/homie5/init.lua",
+    ["homie5.meta"] = "src/homie5/meta.lua",
+    ["homie5.datatypes"] = "src/homie5/datatypes.lua",
+    ["homie5.property"] = "src/homie5/property.lua",
+    ["homie5.node"] = "src/homie5/node.lua",
+    ["homie5.validate"] = "src/homie5/validate.lua",
+    ["homie5.device"] = "src/homie5/device.lua",
+    ["homie5.utils"] = "src/homie5/utils.lua",
   },
 
   install = {

@@ -1,5 +1,6 @@
 return {
   default = {
+    lua = "busted-copas",
     verbose = true,
     coverage = true,
     output = "gtest",
