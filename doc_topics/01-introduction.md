@@ -90,3 +90,17 @@ back to `default` for anything it didn't hear back.
 * A `broadcast` table of `{ [topic] = handler }` entries lets the device react
   to `$broadcast` messages, which any device on the same domain may send and
   any device may receive.
+
+`logging.homie5` (see `logging.homie5`) wraps `device:log` as a regular
+[lualogging](https://lunarmodules.github.io/lualogging/) logger, so your
+own `log:warn(...)`-style calls end up on the device's `$log` topics too:
+
+```lua
+local logging = require "logging"
+
+logging.defaultLogger(require("logging.homie5").new{ device = device })
+```
+
+`$log` is not retained, so a message sent while the device is disconnected
+is simply lost; pass `backup_logger` to fall back to another logger instead
+(it defaults to whatever `logging.defaultLogger()` already was).

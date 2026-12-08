@@ -46,6 +46,7 @@ build = {
     ["homie5.validate"] = "src/homie5/validate.lua",
     ["homie5.device"] = "src/homie5/device.lua",
     ["homie5.utils"] = "src/homie5/utils.lua",
+    ["logging.homie5"] = "src/logging/homie5.lua",
   },
 
   copy_directories = {
