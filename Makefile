@@ -9,7 +9,7 @@ ROCKSPEC:=${ROCK_NAME}-${SCM_LABEL}-${ROCK_REV}.rockspec
 TAB=$(shell printf "\t")
 
 # dev/test dependencies; versions can be pinned. Example: "ldoc 1.4.6"
-DEV_ROCKS = "busted" "luacheck" "ldoc" "luacov" "busted-copas >= 0.1.0"
+DEV_ROCKS = "busted" "luacheck" "ldoc" "luacov" "busted-copas"
 
 # busted-luamqttt isn't published to LuaRocks yet (see the Homie 5 ecosystem
 # plan's "LuaRocks publishing deferred" decision), so it can't go in DEV_ROCKS
