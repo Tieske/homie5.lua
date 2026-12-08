@@ -35,8 +35,9 @@
 <ul>
 <li><a href="#2_1_Testing_your_own_device">2.1 Testing your own device </a></li>
 <li><a href="#2_2_Overriding__execute__vs___update_">2.2 Overriding `execute` vs. `update` </a></li>
-<li><a href="#2_3_What_s_not_implemented_yet">2.3 What's not implemented yet </a></li>
-<li><a href="#2_4_Logging">2.4 Logging </a></li>
+<li><a href="#2_3_Call_order___set____rset___and_validation">2.3 Call order: `set`, `rset`, and validation </a></li>
+<li><a href="#2_4_What_s_not_implemented_yet">2.4 What's not implemented yet </a></li>
+<li><a href="#2_5_Logging">2.5 Logging </a></li>
 </ul>
 
 
@@ -113,8 +114,53 @@ true<code>). Override </code>execute` when setting a property should <em>do</em>
 <code>self:update(...)</code> once that's done (possibly more than once, for a
 long-running change -- see <a href="../modules/homie5.property.html#">homie5.property</a>).</p>
 
-<p><a name="2_3_What_s_not_implemented_yet"></a></p>
-<h2>2.3 What's not implemented yet</h2>
+<p><a name="2_3_Call_order___set____rset___and_validation"></a></p>
+<h2>2.3 Call order: <code>set</code>, <code>rset</code>, and validation</h2>
+
+
+<pre>
+<span class="function-name">rset</span>(pvalue)                          <span class="comment">-- remote, via MQTT .../set
+</span>  gate: init-<span class="function-name">phase</span> (retained only) <span class="keyword">or</span> settable
+  <span class="function-name">unpack</span>(pvalue) -&gt; value
+  <span class="function-name">_set</span>(value, pvalue)
+    <span class="function-name">validate</span>(value)
+    remote = <span class="keyword">true</span>
+    <span class="keyword">if</span> retained: publish $target
+    <span class="function-name">execute</span>(value, remote)            <span class="comment">-- default: update(value)
+</span>      <span class="function-name">validate</span>(value)  <span class="comment">-- again
+</span>      pack + compare + publish value
+
+<span class="function-name">set</span>(value)                            <span class="comment">-- local application code
+</span>  <span class="function-name">_set</span>(value, <span class="keyword">nil</span>)
+    <span class="function-name">validate</span>(value)
+    remote = <span class="keyword">false</span>; pvalue = <span class="function-name">pack</span>(value)
+    <span class="keyword">if</span> retained: publish $target
+    <span class="function-name">execute</span>(value, remote)            <span class="comment">-- default: update(value)
+</span>      <span class="function-name">validate</span>(value)  <span class="comment">-- again
+</span>      pack + compare + publish value
+</pre>
+
+
+<p>A few things that aren't obvious from reading either call alone:</p>
+
+<ul>
+    <li><code>rset</code> gates the attempt before touching the value at all: during the
+    device's init phase every <em>retained</em> property accepts it (restoring
+    <code>$target</code>, regardless of <code>settable</code>), but once operational only
+    <code>settable</code> properties do.</li>
+    <li><code>validate</code> runs twice in the default path: once in <code>_set</code>, and again
+    inside <code>update</code>. That's not redundant -- <code>execute</code> can be overridden to
+    <em>not</em> call <code>update</code> immediately (e.g. a long-running hardware change), so
+    <code>update</code> must stand on its own and revalidate whatever it's eventually
+    called with.</li>
+    <li><code>$target</code> (the value the device is working towards) and the property's
+    actual value are two different publishes: <code>_set</code> always publishes
+    <code>$target</code> first (for retained properties), then <code>execute</code>/<code>update</code>
+    publishes the value itself once it has actually changed.</li>
+</ul>
+
+<p><a name="2_4_What_s_not_implemented_yet"></a></p>
+<h2>2.4 What's not implemented yet</h2>
 
 <ul>
     <li>The <code>datetime</code> datatype.</li>
@@ -124,8 +170,8 @@ long-running change -- see <a href="../modules/homie5.property.html#">homie5.pro
     updates made while offline are simply dropped, not queued.</li>
 </ul>
 
-<p><a name="2_4_Logging"></a></p>
-<h2>2.4 Logging</h2>
+<p><a name="2_5_Logging"></a></p>
+<h2>2.5 Logging</h2>
 
 <p><a href="../scripts/homie5.html#">homie5</a> logs through <a href="https://github.com/lunarmodules/lualogging">LuaLogging</a>'s
 default logger. Configure that logger (level, appender, ...) the way you

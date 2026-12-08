@@ -36,7 +36,47 @@ true`). Override `execute` when setting a property should *do* something
 `self:update(...)` once that's done (possibly more than once, for a
 long-running change -- see `homie5.property`).
 
-## 2.3 What's not implemented yet
+## 2.3 Call order: `set`, `rset`, and validation
+
+```text
+rset(pvalue)                          -- remote, via MQTT .../set
+  gate: init-phase (retained only) or settable
+  unpack(pvalue) -> value
+  _set(value, pvalue)
+    validate(value)
+    remote = true
+    if retained: publish $target
+    execute(value, remote)            -- default: update(value)
+      validate(value)  -- again
+      pack + compare + publish value
+
+set(value)                            -- local application code
+  _set(value, nil)
+    validate(value)
+    remote = false; pvalue = pack(value)
+    if retained: publish $target
+    execute(value, remote)            -- default: update(value)
+      validate(value)  -- again
+      pack + compare + publish value
+```
+
+A few things that aren't obvious from reading either call alone:
+
+* `rset` gates the attempt before touching the value at all: during the
+  device's init phase every *retained* property accepts it (restoring
+  `$target`, regardless of `settable`), but once operational only
+  `settable` properties do.
+* `validate` runs twice in the default path: once in `_set`, and again
+  inside `update`. That's not redundant -- `execute` can be overridden to
+  *not* call `update` immediately (e.g. a long-running hardware change), so
+  `update` must stand on its own and revalidate whatever it's eventually
+  called with.
+* `$target` (the value the device is working towards) and the property's
+  actual value are two different publishes: `_set` always publishes
+  `$target` first (for retained properties), then `execute`/`update`
+  publishes the value itself once it has actually changed.
+
+## 2.4 What's not implemented yet
 
 * The `datetime` datatype.
 * The `sleeping` device state.
@@ -44,7 +84,7 @@ long-running change -- see `homie5.property`).
 * An outgoing send-queue for values set while disconnected -- property
   updates made while offline are simply dropped, not queued.
 
-## 2.4 Logging
+## 2.5 Logging
 
 `homie5` logs through [LuaLogging](https://github.com/lunarmodules/lualogging)'s
 default logger. Configure that logger (level, appender, ...) the way you
