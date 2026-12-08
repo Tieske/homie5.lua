@@ -139,8 +139,8 @@ function Device:__init()
   self.broadcast = {}
   assert(type(bc) == "table", "expected 'broadcast' to be a table")
   self._broadcast_topics = {}
-  for topic, handler in pairs(bc) do
-    topic = assert(validate.validate_broadcast_topic(self, topic))
+  for raw_topic, handler in pairs(bc) do
+    local topic = assert(validate.validate_broadcast_topic(self, raw_topic))
     assert(type(handler) == "function", "expected broadcast handler to be a function")
 
     self.broadcast[topic] = true
