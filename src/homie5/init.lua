@@ -1,33 +1,12 @@
---- This module does something.
+--- Homie 5 device implementation in Lua.
 --
--- Explain some basics, or the design.
+-- Build a Homie 5 (IoT-over-MQTT convention) device by declaring a nested
+-- table of `Device.nodes[...].properties[...]`, then calling `Device.new`.
+-- See `homie5.device` for the full `Device`/`Node`/`Property` API, and
+-- `examples/` for a complete, runnable device declaration.
 --
 -- @copyright Copyright (c) 2026-2026 Thijs Schreijer
 -- @author Thijs Schreijer
 -- @license MIT, see `LICENSE.md`.
 
-local M = {}
-M._VERSION = "0.0.1"
-M._COPYRIGHT = "Copyright (c) 2026-2026 Thijs Schreijer"
-M._DESCRIPTION = "Homie 5 implementation in Lua"
-
-
---- Does something.
--- It will do what you tell it.
--- @tparam string|function what the thing that has to be done
--- @tparam[opt=false] boolean force set to a truthy value to force it.
--- @treturn boolean success
--- @treturn nil|string error message on failure
--- @usage
--- local success, err = project.do_something("tell a lie", true)
--- if not success then
---     print("failed at lying; ", err)
--- end
-function M.do_something(what, force)
-  assert(type(what) == "string" or type(what) == "function", "Expected a string or function")
-
-  -- implement
-
-end
-
-return M
+return require "homie5.device"

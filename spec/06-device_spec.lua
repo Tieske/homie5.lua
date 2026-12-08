@@ -1,0 +1,474 @@
+local copas = require "copas"
+local mqtt = require "mqtt"
+local mqtt_loop = require "mqtt.loop"
+local bc = require "busted-copas"
+local FakeBroker4 = require "busted-luamqttt.fake_broker4"
+local cjson = require "cjson.safe"
+
+local Device = require "homie5.device"
+
+
+describe("homie5.device", function()
+
+
+  local broker
+
+
+  local function new_device(opts)
+    opts.homie = opts.homie or "5.0"
+    opts.name = opts.name or "Test Device"
+    opts.nodes = opts.nodes or {}
+    opts.uri = opts.uri or "fake-broker"
+    opts.connector = opts.connector or broker:connector()
+    return Device.new(opts)
+  end
+
+
+  -- A plain luamqtt client on the same fake broker, to observe/inject
+  -- messages from "outside" the device under test.
+  local function new_observer(id)
+    local client = mqtt.client{
+      id = id, uri = "fake-broker", clean = true, connector = broker:connector(),
+    }
+    local connected = false
+    client:on("connect", function() connected = true end)
+    mqtt_loop.add(client)
+    bc.wait(function() return connected end)
+    return client
+  end
+
+
+  local function table_contains(list, value)
+    for _, v in ipairs(list) do
+      if v == value then return true end
+    end
+    return false
+  end
+
+
+  local function find_broker_connection(client_id)
+    for conn in pairs(broker.connections) do
+      if conn.client_id == client_id then return conn end
+    end
+    return nil
+  end
+
+
+  before_each(function()
+    broker = FakeBroker4.new()
+  end)
+
+
+  after_each(function()
+    broker:stop()
+  end)
+
+
+
+  describe("construction", function()
+
+    it("rejects colon-call notation", function()
+      assert.has_error(function() Device:new({ id = "dev1" }) end)
+    end)
+
+
+    it("rejects an invalid homie version", function()
+      assert.has_error(function() new_device({ id = "dev1", homie = "4.0" }) end)
+    end)
+
+
+    it("rejects an invalid domain segment", function()
+      assert.has_error(function() new_device({ id = "dev1", domain = "Not Valid" }) end)
+    end)
+
+
+    it("configures $state=lost as the MQTT last will", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.equals("homie/5/dev1/$state", device.mqtt.opts.will.topic)
+      assert.equals("lost", device.mqtt.opts.will.payload)
+      assert.equals(2, device.mqtt.opts.will.qos)
+      assert.is_true(device.mqtt.opts.will.retain)
+    end)
+
+  end)
+
+
+
+  describe("lifecycle", function()
+
+    it("reports no state before starting", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.is_nil(device:get_state())
+    end)
+
+
+    it("reaches 'ready' after starting", bc.timeout(3, function()
+      local device = new_device({ id = "dev1" })
+      device:start()
+
+      bc.wait(function() return device:get_state() == "ready" end)
+    end))
+
+
+    it("announces $state through init and ready in order", bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local states, subscribed = {}, false
+
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) states[#states + 1] = packet.payload end)
+      observer:subscribe{ topic = "homie/5/dev1/$state" }
+      bc.wait(function() return subscribed end)
+
+      local device = new_device({ id = "dev1" })
+      device:start()
+
+      bc.wait(function() return device:get_state() == "ready" end)
+      bc.wait(function() return #states >= 2 end)
+
+      assert.same({ "init", "ready" }, states)
+    end))
+
+
+    it("announces $state=disconnected and transitions on stop()", bc.timeout(3, function()
+      local device = new_device({ id = "dev1" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet.payload end)
+      observer:subscribe{ topic = "homie/5/dev1/$state" }
+      bc.wait(function() return subscribed end)
+
+      device:stop()
+
+      bc.wait(function() return received ~= nil end)
+      assert.equals("disconnected", received)
+      assert.equals("disconnected", device:get_state())
+    end))
+
+  end)
+
+
+
+  describe("$description", function()
+
+    it("publishes homie, version, name and the declared nodes", bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet.payload end)
+      observer:subscribe{ topic = "homie/5/dev1/$description" }
+      bc.wait(function() return subscribed end)
+
+      local device = new_device({
+        id = "dev1",
+        name = "My Device",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", default = 21 },
+            },
+          },
+        },
+      })
+      device:start()
+
+      bc.wait(function() return received ~= nil end)
+      local description = cjson.decode(received)
+
+      assert.equals("5.0", description.homie)
+      assert.equals("My Device", description.name)
+      assert.is_number(description.version)
+      assert.is_table(description.nodes.sensor)
+      assert.is_table(description.nodes.sensor.properties.temp)
+      assert.same({}, description.children)
+      assert.same({}, description.extensions)
+      assert.is_nil(description.root)
+      assert.is_nil(description.parent)
+    end))
+
+  end)
+
+
+
+  describe("retained property publishing", function()
+
+    it("publishes both the value and $target for a retained property", bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local value_seen, target_seen, subscribed_count = nil, nil, 0
+
+      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
+      observer:on("message", function(packet)
+        if packet.topic == "homie/5/dev1/sensor/temp" then
+          value_seen = packet.payload
+        elseif packet.topic == "homie/5/dev1/sensor/temp/$target" then
+          target_seen = packet.payload
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/dev1/sensor/temp" }
+      observer:subscribe{ topic = "homie/5/dev1/sensor/temp/$target" }
+      bc.wait(function() return subscribed_count == 2 end)
+
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", default = 21 },
+            },
+          },
+        },
+      })
+      device:start()
+
+      bc.wait(function() return value_seen ~= nil and target_seen ~= nil end)
+      assert.equals("21", value_seen)
+      assert.equals("21", target_seen)
+    end))
+
+  end)
+
+
+
+  describe("settable properties", function()
+
+    it("updates the value when set remotely through '/set'", bc.timeout(3, function()
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              ["target-temp"] = {
+                name = "Target temperature", datatype = "integer", settable = true, default = 20,
+              },
+            },
+          },
+        },
+      })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = "homie/5/dev1/sensor/target-temp/set", payload = "25" }
+
+      bc.wait(function() return device.nodes.sensor.properties["target-temp"]:get() == 25 end)
+    end))
+
+
+    it("survives a zero-length payload published to a '/set' topic", bc.timeout(3, function()
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              ["target-temp"] = {
+                name = "Target temperature", datatype = "integer", settable = true, default = 20,
+              },
+            },
+          },
+        },
+      })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = "homie/5/dev1/sensor/target-temp/set", payload = "" }
+
+      -- the bad message must not crash the device's message handling; a later,
+      -- well-formed message on the same topic should still go through fine.
+      copas.pause(0.2)
+      observer:publish{ topic = "homie/5/dev1/sensor/target-temp/set", payload = "25" }
+      bc.wait(function() return device.nodes.sensor.properties["target-temp"]:get() == 25 end)
+    end))
+
+
+    it("does not register a '/set' subscription for a non-settable property", function()
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", settable = false },
+            },
+          },
+        },
+      })
+
+      assert.is_false(table_contains(device._settable_topics, "homie/5/dev1/sensor/temp/set"))
+    end)
+
+  end)
+
+
+
+  describe("broadcast", function()
+
+    it("subscribes at the broker and invokes the handler on a matching message", bc.timeout(3,
+    function()
+      local seen_device, seen_msg
+      local device = new_device({
+        id = "dev1",
+        broadcast = {
+          alarm = function(device, msg)
+            seen_device = device
+            seen_msg = msg
+          end,
+        },
+      })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = "homie/5/$broadcast/alarm", payload = "fire" }
+
+      bc.wait(function() return seen_msg ~= nil end)
+      assert.equals(device, seen_device)
+      assert.equals("fire", seen_msg.payload)
+    end))
+
+  end)
+
+
+
+  describe("alert()", function()
+
+    it("publishes a retained message with the given id and message", bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet end)
+      observer:subscribe{ topic = "homie/5/dev1/$alert/battery-low" }
+      bc.wait(function() return subscribed end)
+
+      local device = new_device({ id = "dev1" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:alert("battery-low", "battery at 5%")
+
+      bc.wait(function() return received ~= nil end)
+      assert.equals("battery at 5%", received.payload)
+      assert.is_true(received.retain)
+    end))
+
+
+    it("clears the alert with an empty payload when no message is given", bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, got_message, subscribed = nil, false, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet)
+        got_message = true
+        received = packet.payload
+      end)
+      observer:subscribe{ topic = "homie/5/dev1/$alert/battery-low" }
+      bc.wait(function() return subscribed end)
+
+      local device = new_device({ id = "dev1" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:alert("battery-low")
+
+      bc.wait(function() return got_message end)
+      -- a zero-length MQTT payload decodes as `nil`, not "", at the wire level
+      assert.is_true(received == nil or received == "")
+    end))
+
+  end)
+
+
+
+  describe("log()", function()
+
+    it("publishes a non-retained message on $log/[level]", bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet end)
+      observer:subscribe{ topic = "homie/5/dev1/$log/warn" }
+      bc.wait(function() return subscribed end)
+
+      local device = new_device({ id = "dev1" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:log("warn", "running low on memory")
+
+      bc.wait(function() return received ~= nil end)
+      assert.equals("running low on memory", received.payload)
+      assert.is_false(received.retain)
+    end))
+
+
+    it("rejects an invalid log level", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.has_error(function() device:log("bogus", "oops") end)
+    end)
+
+  end)
+
+
+
+  describe("restoring state from the broker", function()
+
+    it("applies the declared default when there is nothing to restore", bc.timeout(3, function()
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", default = 21 },
+            },
+          },
+        },
+      })
+      device:start()
+
+      bc.wait(function() return device:get_state() == "ready" end)
+      assert.equals(21, device.nodes.sensor.properties.temp:get())
+    end))
+
+
+    it("restores a retained property's value from the broker's $target topic", bc.timeout(3,
+    function()
+      local device = new_device({
+        id = "dev1",
+        broker_state = 1,
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", default = 0 },
+            },
+          },
+        },
+      })
+      device:start()
+
+      local restore_topic = "homie/5/dev1/sensor/temp/$target"
+      bc.wait(function()
+        local conn = find_broker_connection("dev1")
+        return conn ~= nil and table_contains(conn.subscriptions, restore_topic)
+      end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = restore_topic, payload = "42" }
+
+      bc.wait(function() return device:get_state() == "ready" end, 3)
+      assert.equals(42, device.nodes.sensor.properties.temp:get())
+    end))
+
+  end)
+
+end)

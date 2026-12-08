@@ -1,4 +1,4 @@
-describe("description: replace this file with your own tests", function()
+describe("homie5", function()
 
 
   it("loads the module", function()
