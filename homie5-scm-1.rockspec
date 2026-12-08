@@ -48,12 +48,6 @@ build = {
     ["homie5.utils"] = "src/homie5/utils.lua",
   },
 
-  install = {
-    bin = {
-      ["homie5"] = "bin/homie5.lua",
-    }
-  },
-
   copy_directories = {
     -- can be accessed by `luarocks homie5 doc` from the commandline
     "docs",
