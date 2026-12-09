@@ -22,9 +22,16 @@ local device = Device.new {
     room = {
       name = "Room",
       properties = {
-        temperature = { name = "Current temperature", datatype = "float", unit = "°C" },
+        temperature = {
+          name = "Current temperature",
+          datatype = "float",
+          unit = "°C",
+        },
         ["target-temp"] = {
-          name = "Target temperature", datatype = "float", settable = true, default = 21.0,
+          name = "Target temperature",
+          datatype = "float",
+          settable = true,
+          default = 21.0,
         },
       },
     },

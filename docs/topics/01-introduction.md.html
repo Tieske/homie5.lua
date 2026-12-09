@@ -98,9 +98,16 @@ passed to <a href="../modules/homie5.device.html#Device.new">homie5.device.new</
     room = {
       name = <span class="string">"Room"</span>,
       properties = {
-        temperature = { name = <span class="string">"Current temperature"</span>, datatype = <span class="string">"float"</span>, unit = <span class="string">"°C"</span> },
+        temperature = {
+          name = <span class="string">"Current temperature"</span>,
+          datatype = <span class="string">"float"</span>,
+          unit = <span class="string">"°C"</span>,
+        },
         [<span class="string">"target-temp"</span>] = {
-          name = <span class="string">"Target temperature"</span>, datatype = <span class="string">"float"</span>, settable = <span class="keyword">true</span>, default = <span class="number">21.0</span>,
+          name = <span class="string">"Target temperature"</span>,
+          datatype = <span class="string">"float"</span>,
+          settable = <span class="keyword">true</span>,
+          default = <span class="number">21.0</span>,
         },
       },
     },
