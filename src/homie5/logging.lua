@@ -51,5 +51,4 @@ function M.new(params)
 end
 
 
-logging.homie5 = M
 return M

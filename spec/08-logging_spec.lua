@@ -1,8 +1,8 @@
 local logging = require "logging"
-local homie5_appender = require "logging.homie5"
+local homie5_appender = require "homie5.logging"
 
 
-describe("logging.homie5", function()
+describe("homie5.logging", function()
 
 
   local function fake_device(log_ok)
