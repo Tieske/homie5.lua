@@ -25,7 +25,6 @@ The context can be acquired from `doc_topics/` (to prevent duplication here). If
 | `spec/` | Tests (Busted); see [`spec/AGENTS.md`](spec/AGENTS.md) for test conventions |
 | `examples/` | Example scripts |
 | `doc_topics/` | user facing generic documentation about purpose, design etc. |
-| `bin/` | Commandline scripts, see [rockspec](homie5-scm-1.rockspec) |
 | `.luacheckrc` | LuaCheck lint configuration (authoritative for lint) |
 | `.editorconfig` | Editor/formatting preferences |
 | `config.ld` | ldoc configuration for API docs |
