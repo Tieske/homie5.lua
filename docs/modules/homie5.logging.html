@@ -70,20 +70,21 @@
  <code>$log</code> topics are not retained and not queued by the broker, so while
  the device is disconnected a message would simply be lost; this appender
  falls back to another logger in that case instead -- see <code>M.new</code>.</p>
+
+<p> Every <code>Device</code> already gets one of these for free, as <code>device.logger</code>
+ (see <a href="../modules/homie5.device.html#Device:__init">homie5.device:__init</a>) -- this module is for building one by hand,
+ eg. to pass a different <code>backup_logger</code>, or for use outside a <code>Device</code>.</p>
     <h3>Usage:</h3>
     <ul>
-        <pre class="example">local logging = require &quot;logging&quot;
-local Device = require &quot;homie5.device&quot;
+        <pre class="example">local Device = require &quot;homie5.device&quot;
 
 local device = Device.new { id = &quot;thermostat&quot;, uri = &quot;localhost:1883&quot;, ... }
 device:start()
 
--- every `log:warn(...)`-style call now also publishes to the device&apos;s
--- $log/[level] topics, falling back to the previous default logger
--- whenever the device can&apos;t (e.g. it&apos;s disconnected)
-logging.defaultLogger(require(&quot;homie5.logging&quot;).new { device = device })
-
-logging.defaultLogger():warn(&quot;running low on memory&quot;)
+-- publishes to the device&apos;s own $log/[level] topics, falling back to
+-- `logging.defaultLogger()` (console, by default) whenever it can&apos;t
+-- (e.g. it&apos;s disconnected)
+device.logger:warn(&quot;running low on memory&quot;)
 </pre>
     </ul>
 
@@ -127,7 +128,10 @@ logging.defaultLogger():warn(&quot;running low on memory&quot;)
         <li><span class="parameter">backup_logger</span>
             <span class="types"><span class="type">logger</span></span>
          logger to fall back to when the
- device can't publish; defaults to <code>logging.defaultLogger()</code>
+ device can't publish. When omitted, every fallback looks up
+ <code>logging.defaultLogger()</code> again at that moment, so pointing the global
+ default elsewhere later is picked up automatically; an explicit
+ <code>backup_logger</code> is used as-is and does not change afterwards.
          (<em>optional</em>)
         </li>
         <li><span class="parameter">logLevel</span>

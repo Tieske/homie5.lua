@@ -91,6 +91,22 @@ describe("homie5.device", function()
       assert.is_true(device.mqtt.opts.will.retain)
     end)
 
+
+    it("auto-creates a logger that publishes to its own $log topics", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.is_not_nil(device.logger)
+      assert.equals("function", type(device.logger.debug))
+    end)
+
+
+    it("accepts a logger passed in through the options table, unchanged", function()
+      local custom_logger = { debug = function() end }
+      local device = new_device({ id = "dev1", logger = custom_logger })
+
+      assert.equals(custom_logger, device.logger)
+    end)
+
   end)
 
 

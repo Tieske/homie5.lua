@@ -65,18 +65,36 @@ describe("homie5.logging", function()
   end)
 
 
-  it("defaults backup_logger to logging.defaultLogger()", function()
+  it("defaults backup_logger to logging.defaultLogger(), looked up dynamically", function()
     local original = logging.defaultLogger()
+    local device = fake_device(false)
+    local log = homie5_appender.new{ device = device }
+
+    -- changing the default *after* `new` is called must still be picked up;
+    -- the lookup is not a one-time snapshot taken at `new` time.
     local backup, backup_calls = spy_logger()
     logging.defaultLogger(backup)
 
-    local device = fake_device(false)
-    local log = homie5_appender.new{ device = device }
     log:fatal("broker gone")
 
     logging.defaultLogger(original)
 
     assert.same({ { level = "FATAL", message = "broker gone" } }, backup_calls)
+  end)
+
+
+  it("does not re-resolve an explicitly given backup_logger", function()
+    local device = fake_device(false)
+    local explicit, explicit_calls = spy_logger()
+    local log = homie5_appender.new{ device = device, backup_logger = explicit }
+
+    local other, other_calls = spy_logger()
+    logging.defaultLogger(other)
+
+    log:fatal("broker gone")
+
+    assert.same({ { level = "FATAL", message = "broker gone" } }, explicit_calls)
+    assert.same({}, other_calls)
   end)
 
 end)

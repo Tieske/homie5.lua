@@ -77,7 +77,7 @@ local function create_broadcast_handler(device, handler)
   return function(msg)
     local ok, err = device.mqtt:acknowledge(msg)
     if not ok then
-      log:error("[homie] failed to acknowledge broadcast message: %s", err)
+      device.logger:debug("[homie] failed to acknowledge broadcast message: %s", err)
     end
     handler(device, msg)
     return Mediator.CONTINUE
@@ -110,6 +110,12 @@ end
 
 --- Initializer, called upon instantiation.
 function Device:__init()
+  -- per-device logger; defaults to one that publishes to this device's own
+  -- `$log` topics (falling back to `logging.defaultLogger()` when it can't).
+  -- Pass `logger` in the options table to override, eg. with a console logger
+  -- during development.
+  self.logger = self.logger or require("homie5.logging").new { device = self }
+
   -- domain: Base topic
   self.domain = assert(validate.validate_domain(self.domain or "homie"))
 
@@ -178,7 +184,7 @@ function Device:__init()
         self._restore_topics[#self._restore_topics + 1] = topic
         self.mediator:addSubscriber(split_topic(topic), function(msg)
           self.mqtt:acknowledge(msg)
-          log:info("[homie] restoring state from broker for '%s'", prop.topic)
+          self.logger:debug("[homie] restoring state from broker for '%s'", prop.topic)
           prop:rset(msg.payload)
           return Mediator.CONTINUE
         end)
@@ -258,7 +264,8 @@ function Device:verify_initial_values()
       if v == nil then v = prop.default end
       local val, err = prop:validate(v)
       if err then
-        log:error("[homie] no acceptable value available for property '%s': %s", prop.topic, err)
+        self.logger:debug(
+          "[homie] no acceptable value available for property '%s': %s", prop.topic, err)
       else
         prop:_set(val, nil)
       end
@@ -343,7 +350,7 @@ function Device:_announce_state(name, timeout)
   local payload = assert(self.states[name])
   local sem = Semaphore.new(1, 0, timeout)
 
-  log:info("[homie] setting device state: '%s$state = %s'", self.base_topic, name)
+  self.logger:debug("[homie] setting device state: '%s$state = %s'", self.base_topic, name)
   local ok, err = self.mqtt:publish {
     topic = self.base_topic .. "$state",
     payload = payload,
@@ -352,13 +359,13 @@ function Device:_announce_state(name, timeout)
     callback = function() sem:give(1) end,
   }
   if not ok then
-    log:error("[homie] failed publishing device state '%s': %s", name, err)
+    self.logger:debug("[homie] failed publishing device state '%s': %s", name, err)
     return nil, err
   end
 
   local ok2, err2 = sem:take(1, timeout)
   if not ok2 then
-    log:error("[homie] timed out waiting for device state ack '%s': %s", name, err2)
+    self.logger:debug("[homie] timed out waiting for device state ack '%s': %s", name, err2)
     return nil, err2
   end
   return true
@@ -452,14 +459,15 @@ function Device:_run_init_sequence(sm)
 
   local ok, err = self:_announce_state("init")
   if not ok then
-    log:error("[homie] init sequence aborted: %s", err)
+    self.logger:debug("[homie] init sequence aborted: %s", err)
     return
   end
 
   if self.broker_state then
     ok, err = self:_restore_from_broker()
     if not ok then
-      log:error("[homie] init sequence aborted, failed restoring state from broker: %s", err)
+      self.logger:debug(
+        "[homie] init sequence aborted, failed restoring state from broker: %s", err)
       return
     end
   end
@@ -472,14 +480,14 @@ function Device:_run_init_sequence(sm)
 
   ok, err = self:_publish_device()
   if not ok then
-    log:error("[homie] init sequence aborted, failed publishing device: %s", err)
+    self.logger:debug("[homie] init sequence aborted, failed publishing device: %s", err)
     self._send_updates = false
     return
   end
 
   ok, err = self:_subscribe_operational()
   if not ok then
-    log:error("[homie] init sequence aborted, failed subscribing: %s", err)
+    self.logger:debug("[homie] init sequence aborted, failed subscribing: %s", err)
     self._send_updates = false
     return
   end
@@ -556,7 +564,7 @@ function Device:_on_connect(connack)
     -- a previous CONNECT's init sequence is still running (e.g. blocked on
     -- `copas.pause` while restoring broker state) -- this is a reconnect that
     -- raced it; ignore it and let the in-progress one finish or fail on its own.
-    log:warn("[homie] ignoring CONNECT received while still initializing")
+    self.logger:debug("[homie] ignoring CONNECT received while still initializing")
     return
   end
 
@@ -570,7 +578,7 @@ end
 function Device:_on_message(msg)
   local results = self.mediator:publish(split_topic(msg.topic), msg)
   if #results == 0 then
-    log:warn("[homie] received unknown topic: %s", msg.topic)
+    self.logger:debug("[homie] received unknown topic: %s", msg.topic)
   end
 end
 
@@ -582,7 +590,7 @@ end
 -- broker if configured to), reach `ready`, and reconnect automatically on
 -- connection loss.
 function Device:start()
-  log:debug("[homie] starting homie device '%s'", self.id)
+  self.logger:debug("[homie] starting homie device '%s'", self.id)
 
   self.mqtt:on {
     connect = function(connack) self:_on_connect(connack) end,
