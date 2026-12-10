@@ -7,6 +7,7 @@
 -- Run a broker first, e.g.: docker run --rm -p 1883:1883 eclipse-mosquitto:2
 
 local copas = require "copas"
+local logging = require "logging"
 local Device = require "homie5.device"
 
 local device = Device.new {
@@ -28,7 +29,8 @@ local device = Device.new {
 
           -- called whenever a controller publishes to ".../target-temp/set"
           execute = function(self, value, remote)
-            print(("target temperature set to %.1f (remote: %s)"):format(value, tostring(remote)))
+            logging.defaultLogger():info("target temperature set to %.1f (remote: %s)",
+                                          value, tostring(remote))
             return self:update(value)
           end,
         },
@@ -36,6 +38,10 @@ local device = Device.new {
     },
   },
 }
+
+-- publish log messages to the device's own $log topics too, falling back
+-- to the previous default logger (console) while it's disconnected
+logging.defaultLogger(require("homie5.logging").new { device = device })
 
 device:start()
 
@@ -47,7 +53,10 @@ copas.addthread(function()
     local current = room.properties.temperature:get()
     local target = room.properties["target-temp"]:get()
     if current and target then
-      room.properties.temperature:set(current + (target - current) * 0.1)
+      local new_value = current + (target - current) * 0.1
+      logging.defaultLogger():debug("room drifting: %.2f -> %.2f (target %.2f)",
+                                     current, new_value, target)
+      room.properties.temperature:set(new_value)
     end
   end
 end)
