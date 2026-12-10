@@ -3,7 +3,21 @@
 -- `$log` topics are not retained and not queued by the broker, so while
 -- the device is disconnected a message would simply be lost; this appender
 -- falls back to another logger in that case instead -- see `M.new`.
+-- @usage
+-- local logging = require "logging"
+-- local Device = require "homie5.device"
+--
+-- local device = Device.new { id = "thermostat", uri = "localhost:1883", ... }
+-- device:start()
+--
+-- -- every `log:warn(...)`-style call now also publishes to the device's
+-- -- $log/[level] topics, falling back to the previous default logger
+-- -- whenever the device can't (e.g. it's disconnected)
+-- logging.defaultLogger(require("homie5.logging").new { device = device })
+--
+-- logging.defaultLogger():warn("running low on memory")
 
+--- lualogging module, required here once.
 local logging = require "logging"
 
 -- lualogging's uppercase level constants, mapped to the lowercase ones
