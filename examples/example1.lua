@@ -15,6 +15,11 @@ local device = Device.new {
   homie = "5.0",
   name = "Example Thermostat",
 
+  -- declares the only alert this device will ever raise; `device.alerts`
+  -- then exposes it as `device.alerts.overheat` instead of a magic string,
+  -- and any other id passed to `alert()`/`get_alert()` raises an error
+  alerts = { "overheat" },
+
   nodes = {
     room = {
       name = "Room",
@@ -57,6 +62,13 @@ copas.addthread(function()
       device.logger:debug("room drifting: %.2f -> %.2f (target %.2f)",
                            current, new_value, target)
       room.properties.temperature:set(new_value)
+
+      if new_value > 30 then
+        device:alert(device.alerts.overheat,
+                      ("room temperature %.1f°C exceeds safe limit"):format(new_value))
+      else
+        device:alert(device.alerts.overheat) -- clear it, if it was set
+      end
     end
   end
 end)
