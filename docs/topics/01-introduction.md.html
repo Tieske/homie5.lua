@@ -53,7 +53,6 @@
   <li><a href="../modules/homie5.html">homie5</a></li>
   <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
   <li><a href="../modules/homie5.device.html">homie5.device</a></li>
-  <li><a href="../modules/homie5.logging.html">homie5.logging</a></li>
   <li><a href="../modules/homie5.node.html">homie5.node</a></li>
   <li><a href="../modules/homie5.property.html">homie5.property</a></li>
   <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
@@ -172,27 +171,6 @@ back to <code>default</code> for anything it didn't hear back.</p>
     to <code>$broadcast</code> messages, which any device on the same domain may send and
     any device may receive.</li>
 </ul>
-
-<p>Every device gets its own <a href="https://lunarmodules.github.io/lualogging/">lualogging</a>
-logger for free, as <code>device.logger</code> -- <code>log:warn(...)</code>-style calls on it end
-up on the device's own <code>$log</code> topics:</p>
-
-
-<pre>
-device.logger:<span class="global">warn</span>(<span class="string">"running low on memory"</span>)
-</pre>
-
-
-<p><code>$log</code> is not retained, so a message sent while the device is disconnected
-is simply lost; <code>device.logger</code> falls back to <code>logging.defaultLogger()</code> in
-that case (looked up fresh each time, so pointing the global default
-elsewhere later is picked up automatically).</p>
-
-<p>Pass <code>logger</code> in <code>Device.new{...}</code> to use a different logger instead -- e.g.
-a plain console logger during development, so nothing is published to <code>$log</code>
-at all. See <a href="../modules/homie5.logging.html#">homie5.logging</a> for building one by hand (e.g. to pick a
-different <code>backup_logger</code>), and for internal library diagnostics: every
-<code>Device</code> logs its own lifecycle at <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a> level through <code>device.logger</code>.</p>
 
 
 </div> <!-- id="content" -->
