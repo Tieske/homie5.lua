@@ -92,6 +92,10 @@ back to `default` for anything it didn't hear back.
   declare a fixed set of alert ids up front: `alert()`/`get_alert()` then
   reject any other id, and every declared id gets cleared automatically on
   `start()`. Without it, any id is accepted, unmanaged.
+* When declared, `device.alerts` becomes a lookup table you can use instead
+  of the raw id strings: `device.alerts["battery-low"] == "battery-low"`, but
+  an id outside the declared list raises an error rather than returning
+  `nil`, so a typo is caught immediately instead of silently doing nothing.
 * `device:log(level, message)` publishes a non-retained `$log/[level]`
   (`level` is one of `debug`, `info`, `warn`, `error`, `fatal`).
 * A `broadcast` table of `{ [topic] = handler }` entries lets the device react

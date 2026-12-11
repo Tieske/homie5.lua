@@ -101,6 +101,39 @@ end
 
 
 
+--- Creates a read-only lookup table from a list of (string) ids: each id maps
+-- to itself, and indexing with an id not in the list raises a hard error
+-- instead of silently returning `nil` -- so a typo'd id fails loudly rather
+-- than being treated as "unset". Similar in spirit to Penlight's
+-- `pl.utils.enum`, without taking a dependency on Penlight.
+-- @tparam array ids list of (string) ids; must not contain duplicates
+-- @treturn table the lookup table, e.g. `t.foo == "foo"`, `t.bar` errors if
+-- `"bar"` wasn't in `ids`
+function _M.enum(ids)
+  local t = {}
+  local names = {}
+  for _, id in ipairs(ids) do
+    assert(type(id) == "string", "expected id to be a string")
+    assert(t[id] == nil, "duplicate id: '" .. id .. "'")
+    t[id] = id
+    names[#names + 1] = "'" .. id .. "'"
+  end
+  table.sort(names)
+  local expected = table.concat(names, ", ")
+
+  return setmetatable(t, {
+    __index = function(_, key)
+      error(("'%s' is not a valid value (expected one of: %s)")
+            :format(tostring(key), expected), 2)
+    end,
+    __newindex = function(_, key)
+      error(("cannot add '%s': this table is read-only"):format(tostring(key)), 2)
+    end,
+  })
+end
+
+
+
 --- Turns a string into a valid Homie identifier.
 -- @tparam string name a string, typically a human readable name
 -- @treturn[1] string the Homie ID

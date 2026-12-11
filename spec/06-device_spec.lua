@@ -435,6 +435,21 @@ describe("homie5.device", function()
     end)
 
 
+    it("exposes the declared ids as an enum-style table, instead of magic strings", function()
+      local device = new_device({ id = "dev1", alerts = { "battery-low", "wifi-lost" } })
+
+      assert.equals("battery-low", device.alerts["battery-low"])
+      assert.has_error(function() return device.alerts["unknown-id"] end)
+    end)
+
+
+    it("leaves 'alerts' nil when not declared", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.is_nil(device.alerts)
+    end)
+
+
     describe("get_alert()", function()
 
       it("returns nil before anything was ever set", function()

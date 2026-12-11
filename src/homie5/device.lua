@@ -171,16 +171,17 @@ function Device:__init()
   -- managed alert ids: when declared, `alert()`/`get_alert()` reject any id
   -- outside this set, and every id in it gets cleared on start (see
   -- `_clear_managed_alerts`). Omit `alerts` entirely to allow any id,
-  -- unmanaged -- today's behaviour.
+  -- unmanaged -- today's behaviour. When declared, `self.alerts` becomes an
+  -- enum-style table (see `utils.enum`): `self.alerts.foo == "foo"`, but an
+  -- id outside the declared list raises instead of silently returning `nil`,
+  -- so the ids are usable in place of magic strings.
   if self.alerts ~= nil then
     local declared = self.alerts
     assert(type(declared) == "table", "expected 'alerts' to be a table")
-    self.alerts = {}
     for _, id in ipairs(declared) do
       assert(validate.validate_segment(id))
-      assert(not self.alerts[id], "duplicate alert id: '" .. id .. "'")
-      self.alerts[id] = true
     end
+    self.alerts = utils.enum(declared)
   end
   -- id -> last message set through `alert()`, nil once cleared; process-local
   -- only, never read back from the broker.
@@ -446,7 +447,7 @@ end
 function Device:alert(id, message)
   assert(validate.validate_segment(id))
   if self.alerts then
-    assert(self.alerts[id], "unknown alert id: '" .. id .. "'")
+    id = self.alerts[id] -- raises if `id` wasn't declared
   end
   assert(message == nil or (type(message) == "string" and message ~= ""),
          "expected 'message' to be nil, or a non-empty string")
@@ -476,7 +477,7 @@ end
 function Device:get_alert(id)
   assert(validate.validate_segment(id))
   if self.alerts then
-    assert(self.alerts[id], "unknown alert id: '" .. id .. "'")
+    id = self.alerts[id] -- raises if `id` wasn't declared
   end
   return self._alert_state[id]
 end
