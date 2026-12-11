@@ -84,7 +84,29 @@ back to `default` for anything it didn't hear back.
 ## 1.5 Alerts, logging and broadcasts
 
 * `device:alert(id, message)` publishes a retained `$alert/[id]`; call it
-  again with no message to clear it.
+  with no message (or `nil`) to clear it. `device:get_alert(id)` returns the
+  last message set, or `nil` if it's currently cleared -- this is the
+  device's own, process-local view, not read back from the broker, so it's
+  `nil` again right after every restart.
+* Pass `alerts = {"battery-low", "wifi-lost", ...}` to `Device.new` to
+  declare a fixed set of alert ids up front: `alert()`/`get_alert()` then
+  reject any other id, and every declared id gets cleared automatically on
+  `start()`. Without it, any id is accepted, unmanaged.
+* When declared, `device.alerts` becomes a lookup table you can use instead
+  of the raw id strings, so a typo is caught immediately instead of silently
+  doing nothing:
+
+  ```lua
+  local device = Device.new {
+    ...
+    alerts = { "battery-low", "wifi-lost" },
+  }
+
+  device:alert(device.alerts["battery-low"], "battery at 5%")
+  device:alert(device.alerts.wifi_lost) -- typo: raises, instead of a no-op
+  ```
+
+  An id outside the declared list raises an error rather than returning `nil`.
 * `device:log(level, message)` publishes a non-retained `$log/[level]`
   (`level` is one of `debug`, `info`, `warn`, `error`, `fatal`).
 * A `broadcast` table of `{ [topic] = handler }` entries lets the device react
