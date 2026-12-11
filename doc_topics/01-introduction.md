@@ -90,3 +90,22 @@ back to `default` for anything it didn't hear back.
 * A `broadcast` table of `{ [topic] = handler }` entries lets the device react
   to `$broadcast` messages, which any device on the same domain may send and
   any device may receive.
+
+Every device gets its own [lualogging](https://lunarmodules.github.io/lualogging/)
+logger for free, as `device.logger` -- `log:warn(...)`-style calls on it end
+up on the device's own `$log` topics:
+
+```lua
+device.logger:warn("running low on memory")
+```
+
+`$log` is not retained, so a message sent while the device is disconnected
+is simply lost; `device.logger` falls back to `logging.defaultLogger()` in
+that case (looked up fresh each time, so pointing the global default
+elsewhere later is picked up automatically).
+
+Pass `logger` in `Device.new{...}` to use a different logger instead -- e.g.
+a plain console logger during development, so nothing is published to `$log`
+at all. See `homie5.logging` for building one by hand (e.g. to pick a
+different `backup_logger`), and for internal library diagnostics: every
+`Device` logs its own lifecycle at `debug` level through `device.logger`.

@@ -2,7 +2,6 @@
 -- A `Property` belongs to a `Node`, and holds a single value of a Homie
 -- datatype. See `homie5.device` for how properties are declared.
 
-local log = require("logging").defaultLogger()
 local datatypes = require "homie5.datatypes"
 
 local Property = {}
@@ -133,29 +132,31 @@ function Property:rset(pvalue)
     -- `settable` -- see homie5-core-plan.md on why $target is used for every
     -- retained property, not just settable ones.
     if not self.retained then
-      log:debug("[homie] rset: skipping non-retained property during init phase '%s'",
-                self.topic)
+      self.device.logger:debug(
+        "[homie] rset: skipping non-retained property during init phase '%s'", self.topic)
       return true
     end
   else
     -- operational: block the attempt if not settable
     if not self.settable then
-      log:warn("[homie] rset: attempt to set a non-settable property '%s' (ignoring)", self.topic)
+      self.device.logger:debug(
+        "[homie] rset: attempt to set a non-settable property '%s' (ignoring)", self.topic)
       return nil, "property is not settable"
     end
   end
 
   local value, err = self:unpack(pvalue)
   if err then -- note: check err, not value!
-    log:warn("[homie] rset: remote device tried setting '%s' with a bad value " ..
+    self.device.logger:debug("[homie] rset: remote device tried setting '%s' with a bad value " ..
              "that failed unpacking: %s", self.topic, err)
     return nil, "bad value"
   end
 
-  log:debug("[homie] rset: setting '%s = %s'", self.topic, pvalue)
+  self.device.logger:debug("[homie] rset: setting '%s = %s'", self.topic, pvalue)
   local ok, err = self:_set(value, pvalue)
   if not ok then
-    log:warn("[homie] rset: remote device tried setting '%s' with a bad value: %s", self.topic, err)
+    self.device.logger:debug(
+      "[homie] rset: remote device tried setting '%s' with a bad value: %s", self.topic, err)
     return nil, "bad value"
   end
   return true

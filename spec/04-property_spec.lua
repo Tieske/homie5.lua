@@ -12,6 +12,8 @@ describe("homie5.property", function()
       sent_targets = {},
       sent_values = {},
 
+      logger = { debug = function() end },
+
       _is_init_phase = function() return init_phase end,
 
       _is_online = function() return true end,

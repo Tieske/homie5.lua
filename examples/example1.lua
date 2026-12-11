@@ -28,7 +28,10 @@ local device = Device.new {
 
           -- called whenever a controller publishes to ".../target-temp/set"
           execute = function(self, value, remote)
-            print(("target temperature set to %.1f (remote: %s)"):format(value, tostring(remote)))
+            -- `self` is the property; `self.device` is this same device, so
+            -- this ends up on the device's own $log/info topic
+            self.device.logger:info("target temperature set to %.1f (remote: %s)",
+                                     value, tostring(remote))
             return self:update(value)
           end,
         },
@@ -37,6 +40,9 @@ local device = Device.new {
   },
 }
 
+-- every device gets its own logger (`device.logger`), publishing to its own
+-- $log/[level] topics and falling back to `logging.defaultLogger()` (console,
+-- by default) while it's disconnected -- see `homie5.logging`.
 device:start()
 
 -- simulate the room slowly drifting towards its target, once a minute
@@ -47,7 +53,10 @@ copas.addthread(function()
     local current = room.properties.temperature:get()
     local target = room.properties["target-temp"]:get()
     if current and target then
-      room.properties.temperature:set(current + (target - current) * 0.1)
+      local new_value = current + (target - current) * 0.1
+      device.logger:debug("room drifting: %.2f -> %.2f (target %.2f)",
+                           current, new_value, target)
+      room.properties.temperature:set(new_value)
     end
   end
 end)
