@@ -436,9 +436,8 @@ end
 
 
 --- Publishes (or clears) a device alert on `$alert/[id]`.
--- Pass `nil`, or omit `message`, to clear the alert. An empty string is
--- rejected -- MQTT clears a retained topic with an empty payload, but that's
--- a wire-level detail this api doesn't expose.
+-- Pass `nil`, or omit `message`, to clear the alert; an empty string is
+-- rejected, so there's exactly one way to clear an alert.
 -- If `alerts` was declared in `Device.new`, `id` must be one of them.
 -- @tparam string id the alert id
 -- @tparam[opt] string message the alert message; omit (or pass `nil`) to clear
