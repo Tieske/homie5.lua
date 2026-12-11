@@ -116,8 +116,17 @@ function Device:__init()
   -- during development.
   self.logger = self.logger or require("homie5.logging").new { device = self }
 
+  -- device hierarchy: only ever set by `add_child`, never by a caller
+  -- directly -- a child shares its parent's connection/dispatch instead of
+  -- opening its own (see the `mqtt`/`mediator` setup below).
+  local parent_device = self._parent_device
+
   -- domain: Base topic
-  self.domain = assert(validate.validate_domain(self.domain or "homie"))
+  if parent_device then
+    self.domain = parent_device.domain
+  else
+    self.domain = assert(validate.validate_domain(self.domain or "homie"))
+  end
 
   -- id: Homie device ID
   if self.id == nil then
@@ -128,6 +137,19 @@ function Device:__init()
   -- base_topic
   self.base_topic = self.domain .. "/" .. self.id .. "/"
 
+  -- device hierarchy: a tree-wide id registry, shared by every device in
+  -- the tree (not just direct siblings) -- two devices sharing an id would
+  -- silently collide on the same base_topic. Also this device's `root`/
+  -- `parent` ids for `$description` (both nil for the root device itself,
+  -- per spec).
+  self._id_registry = parent_device and parent_device._id_registry or {}
+  assert(not self._id_registry[self.id], "duplicate device id in this tree: '" .. self.id .. "'")
+  self._id_registry[self.id] = true
+  if parent_device then
+    self.parent_id = parent_device.id
+    self.root_id = parent_device.root_id or parent_device.id
+  end
+
   -- broker state (recover state from broker on initialization)
   if self.broker_state == nil then
     self.broker_state = false
@@ -137,7 +159,10 @@ function Device:__init()
            "expected 'broker_state' to be false, or a number greater than 0")
   end
 
-  self.mediator = Mediator()
+  -- a child shares its parent's mediator -- see `_on_message`, which only
+  -- ever runs once per tree (wired by `start()`, root-only), dispatching
+  -- through whichever device's subscriber closures match the topic.
+  self.mediator = parent_device and parent_device.mediator or Mediator()
 
   -- broadcast subscriptions (local dispatch only; the actual broker subscription
   -- happens once per connect, in `_subscribe_broadcasts`)
@@ -223,21 +248,27 @@ function Device:__init()
 
   -- Instantiate mqtt client. `clean = "first"` starts clean only on the very
   -- first connect, then luamqtt switches it to `false` so later reconnects
-  -- resume the session.
-  self.mqtt = mqtt.client {
-    uri = self.uri,
-    id = self.id,
-    version = self.version,
-    connector = self.connector,
-    clean = "first",
-    reconnect = true,
-    will = {
-      topic = self.base_topic .. "$state",
-      payload = self.states.lost,
-      qos = 2,
-      retain = true,
-    },
-  }
+  -- resume the session. A child device shares its parent's connection
+  -- instead -- only the root ever carries the MQTT Last-Will-and-Testament,
+  -- per spec.
+  if parent_device then
+    self.mqtt = parent_device.mqtt
+  else
+    self.mqtt = mqtt.client {
+      uri = self.uri,
+      id = self.id,
+      version = self.version,
+      connector = self.connector,
+      clean = "first",
+      reconnect = true,
+      will = {
+        topic = self.base_topic .. "$state",
+        payload = self.states.lost,
+        qos = 2,
+        retain = true,
+      },
+    }
+  end
 
   self._initializing = false
 
@@ -247,6 +278,19 @@ function Device:__init()
   self._send_updates = false
 
   self.fsm = self._device_fsm_class({ device = self })
+
+  -- direct children, keyed by id; see `add_child`/`remove_child`. Declaring
+  -- `children` in `Device.new` is pure sugar for calling `add_child` here --
+  -- one code path for "child exists," not two.
+  local declared_children = self.children
+  self.children = {}
+  self._pending_removal = {}
+  if declared_children ~= nil then
+    assert(type(declared_children) == "table", "expected 'children' to be a table")
+    for id, opts in pairs(declared_children) do
+      self:add_child(id, opts)
+    end
+  end
 end
 
 
@@ -258,6 +302,12 @@ function Device:get_state()
   local state = self.fsm:get_current_state()
   if state == "offline" then
     return nil
+  end
+  if state == "reconfiguring" then
+    -- internal-only FSM node; the wire-level `$state` it announces is
+    -- "init", same as the spec requires for any `$description` change --
+    -- see `reconfigure`.
+    return self.states.init
   end
   return state
 end
@@ -297,14 +347,19 @@ end
 --- Returns the JSON structure describing the device, for `$description`.
 -- @treturn table
 function Device:get_description()
+  local children_ids = {}
+  for id in pairs(self.children) do
+    children_ids[#children_ids + 1] = id
+  end
+
   local description = {
     homie = self.homie,
     version = 1, -- no description-versioning scheme implemented yet
     name = self.name,
     nodes = {},
-    children = json_array({}), -- device hierarchy: future work, see homie5-core-plan.md
-    root = nil,                -- device hierarchy: future work, see homie5-core-plan.md
-    parent = nil,               -- device hierarchy: future work, see homie5-core-plan.md
+    children = json_array(children_ids),
+    root = self.root_id,     -- nil for the root device itself, per spec
+    parent = self.parent_id, -- nil for the root device itself, per spec
     extensions = json_array({}),
   }
 
@@ -317,10 +372,28 @@ end
 
 
 
+-- Builds the {topic = payload} entry for `$description`; shared by
+-- `_publish_device` and the lighter `_publish_description`.
+function Device:_description_topic()
+  return self.base_topic .. "$description", cjson.encode(self:get_description())
+end
+
+
+
+-- Publishes just `$description` -- not property values -- used by `commit`
+-- to republish a changed `children` list without resending everything.
+function Device:_publish_description()
+  local topic, payload = self:_description_topic()
+  return utils.publish_topics(self.mqtt, { [topic] = payload }, 2, true, 60)
+end
+
+
+
 -- Publishes $description plus every retained property's value and $target.
 function Device:_publish_device()
   local topics = {}
-  topics[self.base_topic .. "$description"] = cjson.encode(self:get_description())
+  local topic, payload = self:_description_topic()
+  topics[topic] = payload
   for _, node in pairs(self.nodes) do
     for _, prop in pairs(node.properties) do
       if prop.retained then
@@ -395,7 +468,7 @@ end
 -- Sends an MQTT message with a property's value update. No-op while offline, or
 -- while still restoring/verifying initial values during init (those are published
 -- together in one go by `_publish_device` instead) -- there is no send-queue yet,
--- see homie5-core-plan.md's deferred scope.
+-- this is deferred to a future sibling repo (see plan.md's parked items).
 -- @tparam string topic to post to
 -- @tparam string pvalue the packed/serialized value to send over the wire
 -- @tparam boolean retained the retain flag to use when sending
@@ -416,8 +489,9 @@ end
 
 -- Sends an MQTT message with a property's $target update. No-op while offline, or
 -- while still restoring/verifying initial values during init (see
--- `_send_property_value`) -- there is no send-queue yet, see homie5-core-plan.md's
--- deferred scope. Only called by `Property:_set` for retained properties.
+-- `_send_property_value`) -- there is no send-queue yet, this is deferred to a
+-- future sibling repo (see plan.md's parked items). Only called by
+-- `Property:_set` for retained properties.
 -- @tparam string topic property topic to post to, WITHOUT the "/$target" suffix.
 -- @tparam string pvalue the packed/serialized value to send over the wire
 function Device:_send_property_target(topic, pvalue)
@@ -595,6 +669,7 @@ end
 -- States map 1:1 onto the Homie $state values the device can reach by itself
 -- ("sleeping" and "lost" are not reachable this way -- see `Device.states`).
 -- "offline" is this FSM's own pre-connect placeholder, not a Homie $state.
+-- "reconfiguring" is also internal-only -- see `reconfigure`.
 Device._device_fsm_class = StateMachine {
   initial_state = "offline",
   states = {
@@ -613,6 +688,19 @@ Device._device_fsm_class = StateMachine {
     },
     ready = {
       enter = announce_state_on_enter("ready"),
+      transitions = {
+        ready = allow_transition,
+        disconnected = allow_transition,
+        reconfiguring = allow_transition,
+      },
+    },
+    reconfiguring = {
+      -- same wire-level `$state = "init"` the spec requires for any
+      -- `$description` change, but distinct from the heavy connect-time
+      -- `init` state above: entering it must NOT re-run `_run_init_sequence`
+      -- (no re-clearing alerts, no broker-restore, no re-subscribe -- only
+      -- `$description` changed, see `reconfigure`/`commit`).
+      enter = announce_state_on_enter("init"),
       transitions = { ready = allow_transition, disconnected = allow_transition },
     },
     disconnected = {
@@ -624,18 +712,18 @@ Device._device_fsm_class = StateMachine {
 
 
 
-function Device:_on_connect(connack)
-  if connack.rc ~= 0 then
-    return -- connection failed, exit and wait for reconnect
-  end
-
+-- Per-device connect/reconnect handling: re-announce if already `ready`,
+-- otherwise (re)try the init sequence. Extracted from the old `_on_connect`
+-- so it can be applied to every device in a tree, not only the one that
+-- owns the connection -- see `_handle_connect_recursive`.
+function Device:_handle_connect_self()
   local state = self.fsm:get_current_state()
 
   if state == "ready" then
     -- warm reconnect after already having been ready: just re-announce $state
     -- to overwrite the will; retained values/subscriptions are assumed to
-    -- still be in place (see homie5-core-plan.md's testability notes on why
-    -- reconnect scenarios belong in the conformance tier, against a real broker).
+    -- still be in place (reconnect scenarios belong in the conformance tier,
+    -- against a real broker, rather than the fake-broker unit tests).
     self.fsm:transition_to("ready")
     return
   end
@@ -655,6 +743,27 @@ end
 
 
 
+-- Recurses depth-first -- every descendant before `self` -- so a child is
+-- always brought fully online (or re-announced) before any ancestor that
+-- would list it in its own `$description`.
+function Device:_handle_connect_recursive()
+  for _, child in pairs(self.children) do
+    child:_handle_connect_recursive()
+  end
+  self:_handle_connect_self()
+end
+
+
+
+function Device:_on_connect(connack)
+  if connack.rc ~= 0 then
+    return -- connection failed, exit and wait for reconnect
+  end
+  self:_handle_connect_recursive()
+end
+
+
+
 function Device:_on_message(msg)
   local results = self.mediator:publish(split_topic(msg.topic), msg)
   if #results == 0 then
@@ -664,12 +773,149 @@ end
 
 
 
+--- Adds a child device to this device's tree. Before this device has ever
+-- been `ready` (including before the first `start()`, or while still
+-- connecting for the first time), this just registers the child -- it comes
+-- online together with this device, no broker activity yet. Once this
+-- device is `ready`, call `reconfigure()` first; `add_child` then only
+-- mutates the children list, with the actual publishing done by `commit()`.
+-- @tparam string id the child's device id, unique across the whole tree
+-- @tparam[opt={}] table opts same as `Device.new`'s `opts`, except `domain`
+-- (inherited from this device) and `id` (use the `id` argument instead)
+-- @treturn Device the newly created child device
+-- @see Device:remove_child
+-- @see Device:reconfigure
+function Device:add_child(id, opts)
+  assert(self.fsm:get_current_state() ~= "ready",
+         "add_child() requires reconfigure() first once the device is ready")
+
+  opts = opts or {}
+  assert(type(opts) == "table", "expected 'opts' to be a table")
+  opts.id = id
+  opts._parent_device = self -- forces this device's own domain, see `__init`
+
+  local child = Device.new(opts)
+  self.children[id] = child
+  return child
+end
+
+
+
+--- Removes a child device, following the same timing rules as `add_child`.
+-- @tparam string id the child's device id
+-- @see Device:add_child
+-- @see Device:reconfigure
+function Device:remove_child(id)
+  assert(self.fsm:get_current_state() ~= "ready",
+         "remove_child() requires reconfigure() first once the device is ready")
+
+  local child = self.children[id]
+  assert(child, "no such child: '" .. id .. "'")
+  assert(next(child.children) == nil,
+         "cannot remove child '" .. id .. "': it still has children of its own")
+
+  self.children[id] = nil
+  self._id_registry[id] = nil
+  self._pending_removal[id] = child
+end
+
+
+
+--- Moves this device from `ready` into a lightweight reconfiguration window
+-- -- wire-level `$state = "init"`, same as the spec requires for any
+-- `$description` change -- so `add_child`/`remove_child` can be called.
+-- Finish with `commit()`.
+-- @see Device:commit
+function Device:reconfigure()
+  assert(self.fsm:get_current_state() == "ready",
+         "reconfigure() requires the device to be ready")
+  self.fsm:transition_to("reconfiguring")
+end
+
+
+
+--- Ends a `reconfigure()` window: brings every newly-added child fully
+-- online (child-first, per spec), republishes this device's own
+-- `$description` exactly once with the final children list, announces
+-- `$state = "ready"` again, then clears every removed child's own retained
+-- topics (parent-update-first, per spec). Blocks until every publish
+-- involved is acknowledged.
+-- @treturn[1] true
+-- @treturn[2] nil
+-- @treturn[2] string error message
+-- @see Device:reconfigure
+function Device:commit()
+  assert(self.fsm:get_current_state() == "reconfiguring",
+         "commit() requires a matching reconfigure() first")
+
+  for _, child in pairs(self.children) do
+    if child.fsm:get_current_state() == "offline" then
+      child.fsm:transition_to("init")
+    end
+  end
+
+  local ok, err = self:_publish_description()
+  if not ok then
+    return nil, err
+  end
+
+  self.fsm:transition_to("ready")
+
+  for id, child in pairs(self._pending_removal) do
+    self._pending_removal[id] = nil
+    if child.fsm:get_current_state() ~= "offline" then
+      -- was actually published at some point; nothing to retract otherwise
+      ok, err = self:_clear_child_topics(child)
+      if not ok then
+        return nil, err
+      end
+    end
+  end
+
+  return true
+end
+
+
+
+-- Clears a removed child's own retained topics: `$state` first (an empty
+-- retained payload there means "this device no longer exists", per spec),
+-- then its other retained attributes and property values.
+function Device:_clear_child_topics(child)
+  local ok, err = utils.publish_topics(
+    child.mqtt, { [child.base_topic .. "$state"] = "" }, 2, true, 60)
+  if not ok then
+    return nil, err
+  end
+
+  local topics = { [child.base_topic .. "$description"] = "" }
+  for id in pairs(child.alerts or {}) do
+    topics[child.base_topic .. "$alert/" .. id] = ""
+  end
+  for id in pairs(child._alert_state) do
+    topics[child.base_topic .. "$alert/" .. id] = ""
+  end
+  for _, node in pairs(child.nodes) do
+    for _, prop in pairs(node.properties) do
+      topics[prop.topic] = ""
+      if prop.retained then
+        topics[prop.topic .. "/$target"] = ""
+      end
+    end
+  end
+
+  return utils.publish_topics(child.mqtt, topics, 2, true, 60)
+end
+
+
+
 --- Starts the device. Hooks up the MQTT event handlers and adds the client to
 -- the Copas MQTT loop. The device will connect, go through its init sequence
 -- (publishing `$description` and subscriptions, recovering state from the
 -- broker if configured to), reach `ready`, and reconnect automatically on
--- connection loss.
+-- connection loss. Must be called on the root device -- a child comes online
+-- automatically together with its tree, see `add_child`.
 function Device:start()
+  assert(self._parent_device == nil, "start() must be called on the root device")
   self.logger:debug("[homie] starting homie device '%s'", self.id)
 
   self.mqtt:on {
@@ -682,11 +928,25 @@ end
 
 
 
---- Stops the device cleanly: announces `$state = disconnected`, then shuts
--- down the MQTT client (which disables any further reconnects).
+--- Stops the device cleanly: announces `$state = disconnected` for every
+-- device in the tree, then shuts down the shared MQTT client (which
+-- disables any further reconnects). Must be called on the root device.
 function Device:stop()
-  self.fsm:transition_to("disconnected")
+  assert(self._parent_device == nil, "stop() must be called on the root device")
+  self:_disconnect_recursive()
   self.mqtt:shutdown()
+end
+
+
+
+-- Recurses depth-first -- every descendant before `self` -- announcing
+-- `$state = disconnected` for the whole tree before the shared connection
+-- actually shuts down.
+function Device:_disconnect_recursive()
+  for _, child in pairs(self.children) do
+    child:_disconnect_recursive()
+  end
+  self.fsm:transition_to("disconnected")
 end
 
 

@@ -131,3 +131,59 @@ a plain console logger during development, so nothing is published to `$log`
 at all. See `homie5.logging` for building one by hand (e.g. to pick a
 different `backup_logger`), and for internal library diagnostics: every
 `Device` logs its own lifecycle at `debug` level through `device.logger`.
+
+## 1.6 Device hierarchy
+
+A device can have child devices of its own -- each a full sibling device
+(own `$state`/`$description`/`$log`/etc., own base topic), sharing the
+parent's MQTT connection rather than opening a new one. Only the root
+device carries the MQTT Last-Will-and-Testament; a child is simply any
+device with a parent.
+
+Declare children up front, the same way as `nodes`:
+
+```lua
+local device = Device.new {
+  id = "p1-bridge",
+  ...
+  children = {
+    electricity = { homie = "5.0", name = "Electricity meter", nodes = {...} },
+    gas         = { homie = "5.0", name = "Gas meter", nodes = {...} },
+  },
+}
+device:start()
+```
+
+Children declared this way come online together with the device on
+`start()`. To add or remove a child while already running, bracket the
+change with `reconfigure()`/`commit()`:
+
+```lua
+device:reconfigure()
+local gas = device:add_child("gas", { homie = "5.0", name = "Gas meter", nodes = {...} })
+device:remove_child("some-other-child")
+local ok, err = device:commit()
+```
+
+`reconfigure()` moves the device into a brief reconfiguration window
+(`device:get_state()` reports `"init"`, same as the spec requires for any
+`$description` change); `add_child`/`remove_child` just edit the children
+list; `commit()` does the actual work in one fixed, blocking, acked
+sequence: bring every newly added child fully online first, republish this
+device's own `$description` exactly once with the final children list and
+announce `$state = "ready"` again, then clear every removed child's own
+retained topics. Batch as many additions/removals as needed inside one
+`reconfigure()`/`commit()` bracket -- it only republishes the parent's
+description once, however many children changed.
+
+`add_child`/`remove_child` outside that bracket, while the device is
+already `ready`, raise an error telling you to `reconfigure()` first.
+Before the device has ever been `ready` (including before the first
+`start()`), they're unrestricted -- that's how the `children = {...}`
+declaration above works under the hood.
+
+A child can have children of its own (no nesting-depth limit, per spec),
+using the same `add_child`/`remove_child`/`reconfigure`/`commit` methods --
+there's nothing root-specific about them. `remove_child` errors if the
+target still has children of its own; remove those first. `start()`/
+`stop()` remain root-only, since only the root owns the actual connection.
