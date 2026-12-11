@@ -1,0 +1,166 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"
+   "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html>
+<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+<head>
+    <title>homie5 docs</title>
+    <link rel="stylesheet" href="../ldoc.css" type="text/css" />
+</head>
+<body>
+
+<div id="container">
+
+<div id="product">
+	<div id="product_logo"></div>
+	<div id="product_name"><big><b></b></big></div>
+	<div id="product_description"></div>
+</div> <!-- id="product" -->
+
+
+<div id="main">
+
+
+<!-- Menu -->
+
+<div id="navigation">
+<br/>
+<h1>homie5.lua</h1>
+
+
+<ul>
+  <li><a href="../index.html">Index</a></li>
+</ul>
+
+<h2>Contents</h2>
+<ul>
+<li><a href="#Functions">Functions</a></li>
+</ul>
+
+
+<h2>Modules</h2>
+<ul class="nowrap">
+  <li><a href="../modules/homie5.html">homie5</a></li>
+  <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
+  <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><strong>homie5.logging</strong></li>
+  <li><a href="../modules/homie5.node.html">homie5.node</a></li>
+  <li><a href="../modules/homie5.property.html">homie5.property</a></li>
+  <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
+  <li><a href="../modules/homie5.validate.html">homie5.validate</a></li>
+</ul>
+<h2>Topics</h2>
+<ul class="">
+  <li><a href="../topics/01-introduction.md.html">1. Introduction</a></li>
+  <li><a href="../topics/02-advanced.md.html">2. Advanced topics</a></li>
+  <li><a href="../topics/CHANGELOG.md.html">CHANGELOG</a></li>
+  <li><a href="../topics/LICENSE.md.html">MIT License</a></li>
+</ul>
+<h2>Examples</h2>
+<ul class="nowrap">
+  <li><a href="../examples/example1.lua.html">example1.lua</a></li>
+</ul>
+
+</div>
+
+<div id="content">
+
+<h1>Module <code>homie5.logging</code></h1>
+<p>Lualogging appender that forwards to a Homie device's <code>$log</code> topics.</p>
+<p> Publishes each log message through <a href="../modules/homie5.device.html#Device:log">homie5.device:log</a>. The device's
+ <code>$log</code> topics are not retained and not queued by the broker, so while
+ the device is disconnected a message would simply be lost; this appender
+ falls back to another logger in that case instead -- see <code>M.new</code>.</p>
+
+<p> Every <code>Device</code> already gets one of these for free, as <code>device.logger</code>
+ (see <a href="../modules/homie5.device.html#Device:__init">homie5.device:__init</a>) -- this module is for building one by hand,
+ eg. to pass a different <code>backup_logger</code>, or for use outside a <code>Device</code>.</p>
+    <h3>Usage:</h3>
+    <ul>
+        <pre class="example">local Device = require &quot;homie5.device&quot;
+
+local device = Device.new { id = &quot;thermostat&quot;, uri = &quot;localhost:1883&quot;, ... }
+device:start()
+
+-- publishes to the device&apos;s own $log/[level] topics, falling back to
+-- `logging.defaultLogger()` (console, by default) whenever it can&apos;t
+-- (e.g. it&apos;s disconnected)
+device.logger:warn(&quot;running low on memory&quot;)
+</pre>
+    </ul>
+
+
+<h2><a href="#Functions">Functions</a></h2>
+<table class="function_list">
+	<tr>
+	<td class="name" nowrap><a href="#new">new (params)</a></td>
+	<td class="summary">Creates a new logger that publishes to a device's <code>$log/[level]</code> topics.</td>
+	</tr>
+</table>
+
+<br/>
+<br/>
+
+
+    <h2 class="section-header "><a name="Functions"></a>Functions</h2>
+
+    <dl class="function">
+    <dt>
+    <a name = "new"></a>
+    <strong>new (params)</strong>
+    </dt>
+    <dd>
+    Creates a new logger that publishes to a device's <code>$log/[level]</code> topics.
+ If the device can't publish (eg. it isn't connected), the message is
+ handed to <code>backup_logger</code> instead -- it is not buffered or replayed once
+ the device reconnects.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">params</span>
+
+
+        <ul>
+        <li><span class="parameter">device</span>
+            <span class="types"><span class="type">homie5.device</span></span>
+         the device to log to
+        </li>
+        <li><span class="parameter">backup_logger</span>
+            <span class="types"><span class="type">logger</span></span>
+         logger to fall back to when the
+ device can't publish. When omitted, every fallback looks up
+ <code>logging.defaultLogger()</code> again at that moment, so pointing the global
+ default elsewhere later is picked up automatically; an explicit
+ <code>backup_logger</code> is used as-is and does not change afterwards.
+         (<em>optional</em>)
+        </li>
+        <li><span class="parameter">logLevel</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         starting log level, see <a href="../modules/homie5.logging.html#new">logging.new</a>
+         (<em>optional</em>)
+        </li>
+        </li></ul>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">logger</span></span>
+        a lualogging logger object
+    </ol>
+
+
+
+
+</dd>
+</dl>
+
+
+</div> <!-- id="content" -->
+</div> <!-- id="main" -->
+<div id="about">
+<i>generated by <a href="http://github.com/lunarmodules/ldoc">LDoc 1.5.0</a></i>
+</div> <!-- id="about" -->
+</div> <!-- id="container" -->
+</body>
+</html>

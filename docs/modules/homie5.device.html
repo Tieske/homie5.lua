@@ -42,6 +42,7 @@
   <li><a href="../modules/homie5.html">homie5</a></li>
   <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
   <li><strong>homie5.device</strong></li>
+  <li><a href="../modules/homie5.logging.html">homie5.logging</a></li>
   <li><a href="../modules/homie5.node.html">homie5.node</a></li>
   <li><a href="../modules/homie5.property.html">homie5.property</a></li>
   <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
@@ -84,6 +85,11 @@
 	<tr>
 	<td class="name" nowrap><a href="#Device:alert">Device:alert (id[, message])</a></td>
 	<td class="summary">Publishes (or clears) a device alert on <code>$alert/[id]</code>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:get_alert">Device:get_alert (id)</a></td>
+	<td class="summary">Returns an alert's last known message, or <code>nil</code> if it is currently
+ cleared (or was never set).</td>
 	</tr>
 	<tr>
 	<td class="name" nowrap><a href="#Device:get_description">Device:get_description ()</a></td>
@@ -194,8 +200,9 @@
     </dt>
     <dd>
     Publishes (or clears) a device alert on <code>$alert/[id]</code>.
- Publishing with no <code>message</code> (or an empty one) clears the alert -- MQTT clears
- a retained topic by publishing an empty, retained payload to it.
+ Pass <code>nil</code>, or omit <code>message</code>, to clear the alert; an empty string is
+ rejected, so there's exactly one way to clear an alert.
+ If <code>alerts</code> was declared in <a href="../modules/homie5.device.html#Device.new">Device.new</a>, <code>id</code> must be one of them.
 
 
     <h3>Parameters:</h3>
@@ -206,7 +213,7 @@
         </li>
         <li><span class="parameter">message</span>
             <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
-         the alert message; omit to clear the alert
+         the alert message; omit (or pass <code>nil</code>) to clear
          (<em>optional</em>)
         </li>
     </ul>
@@ -219,6 +226,47 @@
     </ol>
 
 
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.device.html#Device:get_alert">Device:get_alert</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Device:get_alert"></a>
+    <strong>Device:get_alert (id)</strong>
+    </dt>
+    <dd>
+    Returns an alert's last known message, or <code>nil</code> if it is currently
+ cleared (or was never set).  This is the device's own, process-local view,
+ not read back from the broker -- it is always <code>nil</code> right after a restart,
+ even for an alert that was still active when the device last stopped.
+ If <code>alerts</code> was declared in <a href="../modules/homie5.device.html#Device.new">Device.new</a>, <code>id</code> must be one of them.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">id</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the alert id
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a> or <span class="type">nil</span></span>
+
+
+
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.device.html#Device:alert">Device:alert</a>
+    </ul>
 
 
 </dd>

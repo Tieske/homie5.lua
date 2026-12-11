@@ -42,6 +42,7 @@
   <li><a href="../modules/homie5.html">homie5</a></li>
   <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
   <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.logging.html">homie5.logging</a></li>
   <li><a href="../modules/homie5.node.html">homie5.node</a></li>
   <li><a href="../modules/homie5.property.html">homie5.property</a></li>
   <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
@@ -78,6 +79,11 @@
   homie = <span class="string">"5.0"</span>,
   name = <span class="string">"Example Thermostat"</span>,
 
+  <span class="comment">-- declares the only alert this device will ever raise; <code>device.alerts</code>
+</span>  <span class="comment">-- then exposes it as <code>device.alerts.overheat</code> instead of a magic string,
+</span>  <span class="comment">-- and any other id passed to <code>alert()</code>/<code>get_alert()</code> raises an error
+</span>  alerts = { <span class="string">"overheat"</span> },
+
   nodes = {
     room = {
       name = <span class="string">"Room"</span>,
@@ -91,7 +97,10 @@
 
           <span class="comment">-- called whenever a controller publishes to ".../target-temp/set"
 </span>          execute = <span class="keyword">function</span>(self, value, remote)
-            <span class="global">print</span>((<span class="string">"target temperature set to %.1f (remote: %s)"</span>):<span class="function-name">format</span>(value, <span class="global">tostring</span>(remote)))
+            <span class="comment">-- <code>self</code> is the property; <code>self.device</code> is this same device, so
+</span>            <span class="comment">-- this ends up on the device's own $log/info topic
+</span>            self.device.logger:<span class="function-name">info</span>(<span class="string">"target temperature set to %.1f (remote: %s)"</span>,
+                                     value, <span class="global">tostring</span>(remote))
             <span class="keyword">return</span> self:<span class="function-name">update</span>(value)
           <span class="keyword">end</span>,
         },
@@ -100,7 +109,10 @@
   },
 }
 
-device:<span class="function-name">start</span>()
+<span class="comment">-- every device gets its own logger (<code>device.logger</code>), publishing to its own
+</span><span class="comment">-- $log/[level] topics and falling back to <code>logging.defaultLogger()</code> (console,
+</span><span class="comment">-- by default) while it's disconnected -- see <a href="../modules/homie5.logging.html#">homie5.logging</a>.
+</span>device:<span class="function-name">start</span>()
 
 <span class="comment">-- simulate the room slowly drifting towards its target, once a minute
 </span>copas.<span class="function-name">addthread</span>(<span class="keyword">function</span>()
@@ -110,7 +122,17 @@ device:<span class="function-name">start</span>()
     <span class="keyword">local</span> current = room.properties.temperature:<span class="function-name">get</span>()
     <span class="keyword">local</span> target = room.properties[<span class="string">"target-temp"</span>]:<span class="function-name">get</span>()
     <span class="keyword">if</span> current <span class="keyword">and</span> target <span class="keyword">then</span>
-      room.properties.temperature:<span class="function-name">set</span>(current + (target - current) * <span class="number">0.1</span>)
+      <span class="keyword">local</span> new_value = current + (target - current) * <span class="number">0.1</span>
+      device.logger:<span class="global">debug</span>(<span class="string">"room drifting: %.2f -&gt; %.2f (target %.2f)"</span>,
+                           current, new_value, target)
+      room.properties.temperature:<span class="function-name">set</span>(new_value)
+
+      <span class="keyword">if</span> new_value &gt; <span class="number">30</span> <span class="keyword">then</span>
+        device:<span class="function-name">alert</span>(device.alerts.overheat,
+                      (<span class="string">"room temperature %.1f°C exceeds safe limit"</span>):<span class="function-name">format</span>(new_value))
+      <span class="keyword">else</span>
+        device:<span class="function-name">alert</span>(device.alerts.overheat) <span class="comment">-- clear it, if it was set
+</span>      <span class="keyword">end</span>
     <span class="keyword">end</span>
   <span class="keyword">end</span>
 <span class="keyword">end</span>)
