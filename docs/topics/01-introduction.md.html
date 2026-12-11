@@ -53,6 +53,7 @@
   <li><a href="../modules/homie5.html">homie5</a></li>
   <li><a href="../modules/homie5.datatypes.html">homie5.datatypes</a></li>
   <li><a href="../modules/homie5.device.html">homie5.device</a></li>
+  <li><a href="../modules/homie5.logging.html">homie5.logging</a></li>
   <li><a href="../modules/homie5.node.html">homie5.node</a></li>
   <li><a href="../modules/homie5.property.html">homie5.property</a></li>
   <li><a href="../modules/homie5.utils.html">homie5.utils</a></li>
@@ -164,13 +165,60 @@ back to <code>default</code> for anything it didn't hear back.</p>
 
 <ul>
     <li><code>device:alert(id, message)</code> publishes a retained <code>$alert/[id]</code>; call it
-    again with no message to clear it.</li>
-    <li><code>device:log(level, message)</code> publishes a non-retained <code>$log/[level]</code>
-    (<code>level</code> is one of <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a>, <code>info</code>, <a href="https://www.lua.org/manual/5.4/manual.html#pdf-warn">warn</a>, <a href="https://www.lua.org/manual/5.4/manual.html#pdf-error">error</a>, <code>fatal</code>).</li>
-    <li>A <code>broadcast</code> table of <code>{ [topic] = handler }</code> entries lets the device react
-    to <code>$broadcast</code> messages, which any device on the same domain may send and
-    any device may receive.</li>
+    with no message (or <code>nil</code>) to clear it. <code>device:get_alert(id)</code> returns the
+    last message set, or <code>nil</code> if it's currently cleared -- this is the
+    device's own, process-local view, not read back from the broker, so it's
+    <code>nil</code> again right after every restart.</li>
+    <li>Pass <code>alerts = {&quot;battery-low&quot;, &quot;wifi-lost&quot;, ...}</code> to <code>Device.new</code> to
+    declare a fixed set of alert ids up front: <code>alert()</code>/<code>get_alert()</code> then
+    reject any other id, and every declared id gets cleared automatically on
+    <code>start()</code>. Without it, any id is accepted, unmanaged.</li>
+    <li>When declared, <code>device.alerts</code> becomes a lookup table you can use instead
+    of the raw id strings, so a typo is caught immediately instead of silently
+    doing nothing:</li>
 </ul>
+
+<p>  ```lua
+  local device = Device.new {</p>
+
+<pre>
+...
+alerts = { <span class="string">"battery-low"</span>, <span class="string">"wifi-lost"</span> },
+</pre>
+
+<p>  }</p>
+
+<p>  device:alert(device.alerts["battery-low"], "battery at 5%")
+  device:alert(device.alerts.wifi_lost) -- typo: raises, instead of a no-op
+  ```</p>
+
+<p>  An id outside the declared list raises an error rather than returning <code>nil</code>.
+* <code>device:log(level, message)</code> publishes a non-retained <code>$log/[level]</code>
+  (<code>level</code> is one of <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a>, <code>info</code>, <a href="https://www.lua.org/manual/5.4/manual.html#pdf-warn">warn</a>, <a href="https://www.lua.org/manual/5.4/manual.html#pdf-error">error</a>, <code>fatal</code>).
+* A <code>broadcast</code> table of <code>{ [topic] = handler }</code> entries lets the device react
+  to <code>$broadcast</code> messages, which any device on the same domain may send and
+  any device may receive.</p>
+
+<p>Every device gets its own <a href="https://lunarmodules.github.io/lualogging/">lualogging</a>
+logger for free, as <code>device.logger</code> -- <code>log:warn(...)</code>-style calls on it end
+up on the device's own <code>$log</code> topics:</p>
+
+
+<pre>
+device.logger:<span class="global">warn</span>(<span class="string">"running low on memory"</span>)
+</pre>
+
+
+<p><code>$log</code> is not retained, so a message sent while the device is disconnected
+is simply lost; <code>device.logger</code> falls back to <code>logging.defaultLogger()</code> in
+that case (looked up fresh each time, so pointing the global default
+elsewhere later is picked up automatically).</p>
+
+<p>Pass <code>logger</code> in <code>Device.new{...}</code> to use a different logger instead -- e.g.
+a plain console logger during development, so nothing is published to <code>$log</code>
+at all. See <a href="../modules/homie5.logging.html#">homie5.logging</a> for building one by hand (e.g. to pick a
+different <code>backup_logger</code>), and for internal library diagnostics: every
+<code>Device</code> logs its own lifecycle at <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a> level through <code>device.logger</code>.</p>
 
 
 </div> <!-- id="content" -->
