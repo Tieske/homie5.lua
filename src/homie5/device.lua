@@ -168,6 +168,24 @@ function Device:__init()
     self.mediator:addSubscriber(segments, create_broadcast_handler(self, handler), options)
   end
 
+  -- managed alert ids: when declared, `alert()`/`get_alert()` reject any id
+  -- outside this set, and every id in it gets cleared on start (see
+  -- `_clear_managed_alerts`). Omit `alerts` entirely to allow any id,
+  -- unmanaged -- today's behaviour.
+  if self.alerts ~= nil then
+    local declared = self.alerts
+    assert(type(declared) == "table", "expected 'alerts' to be a table")
+    self.alerts = {}
+    for _, id in ipairs(declared) do
+      assert(validate.validate_segment(id))
+      assert(not self.alerts[id], "duplicate alert id: '" .. id .. "'")
+      self.alerts[id] = true
+    end
+  end
+  -- id -> last message set through `alert()`, nil once cleared; process-local
+  -- only, never read back from the broker.
+  self._alert_state = {}
+
   -- Validate device and nodes; this also turns every nested property/node table
   -- into a `Property`/`Node` instance.
   assert(validate.validate_device(self))
@@ -417,19 +435,75 @@ end
 
 
 --- Publishes (or clears) a device alert on `$alert/[id]`.
--- Publishing with no `message` (or an empty one) clears the alert -- MQTT clears
--- a retained topic by publishing an empty, retained payload to it.
+-- Pass `nil`, or omit `message`, to clear the alert. An empty string is
+-- rejected -- MQTT clears a retained topic with an empty payload, but that's
+-- a wire-level detail this api doesn't expose.
+-- If `alerts` was declared in `Device.new`, `id` must be one of them.
 -- @tparam string id the alert id
--- @tparam[opt] string message the alert message; omit to clear the alert
+-- @tparam[opt] string message the alert message; omit (or pass `nil`) to clear
 -- @treturn true|packet_id|false ok, or false+err; see `mqtt.client:publish`
+-- @see Device:get_alert
 function Device:alert(id, message)
   assert(validate.validate_segment(id))
+  if self.alerts then
+    assert(self.alerts[id], "unknown alert id: '" .. id .. "'")
+  end
+  assert(message == nil or (type(message) == "string" and message ~= ""),
+         "expected 'message' to be nil, or a non-empty string")
+
+  self._alert_state[id] = message
+  self.logger:debug("[homie] alert '%s' %s", id,
+                     message and ("set: " .. message) or "cleared")
+
   return self.mqtt:publish {
     topic = self.base_topic .. "$alert/" .. id,
     payload = message or "",
     qos = 2,
     retain = true,
   }
+end
+
+
+
+--- Returns an alert's last known message, or `nil` if it is currently
+-- cleared (or was never set). This is the device's own, process-local view,
+-- not read back from the broker -- it is always `nil` right after a restart,
+-- even for an alert that was still active when the device last stopped.
+-- If `alerts` was declared in `Device.new`, `id` must be one of them.
+-- @tparam string id the alert id
+-- @treturn string|nil
+-- @see Device:alert
+function Device:get_alert(id)
+  assert(validate.validate_segment(id))
+  if self.alerts then
+    assert(self.alerts[id], "unknown alert id: '" .. id .. "'")
+  end
+  return self._alert_state[id]
+end
+
+
+
+-- Clears every declared alert (see the `alerts` option in `Device.new`).
+-- No-op if no `alerts` were declared. Called once, on start.
+function Device:_clear_managed_alerts()
+  if not self.alerts then
+    return true
+  end
+
+  local topics = {}
+  local ids = {}
+  for id in pairs(self.alerts) do
+    topics[self.base_topic .. "$alert/" .. id] = ""
+    ids[#ids + 1] = id
+    self._alert_state[id] = nil
+  end
+
+  local ok, err = utils.publish_topics(self.mqtt, topics, 2, true, 60)
+  if ok then
+    self.logger:debug("[homie] cleared %d declared alert(s) on start: %s",
+                       #ids, table.concat(ids, ", "))
+  end
+  return ok, err
 end
 
 
@@ -460,6 +534,12 @@ function Device:_run_init_sequence(sm)
   local ok, err = self:_announce_state("init")
   if not ok then
     self.logger:debug("[homie] init sequence aborted: %s", err)
+    return
+  end
+
+  ok, err = self:_clear_managed_alerts()
+  if not ok then
+    self.logger:debug("[homie] init sequence aborted, failed clearing alerts: %s", err)
     return
   end
 

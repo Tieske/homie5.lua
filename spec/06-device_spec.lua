@@ -399,6 +399,127 @@ describe("homie5.device", function()
       assert.is_true(received == nil or received == "")
     end))
 
+
+    it("rejects an empty string message (pass nil to clear instead)", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.has_error(function() device:alert("battery-low", "") end)
+    end)
+
+
+    it("accepts any id when 'alerts' was not declared", function()
+      local device = new_device({ id = "dev1" })
+
+      assert.has_no.errors(function() device:alert("whatever-id", "msg") end)
+    end)
+
+
+    it("rejects an id outside the declared 'alerts' list", function()
+      local device = new_device({ id = "dev1", alerts = { "battery-low" } })
+
+      assert.has_error(function() device:alert("wifi-lost", "msg") end)
+    end)
+
+
+    it("accepts a declared id", function()
+      local device = new_device({ id = "dev1", alerts = { "battery-low" } })
+
+      assert.has_no.errors(function() device:alert("battery-low", "msg") end)
+    end)
+
+
+    it("rejects a duplicate id in the declared 'alerts' list", function()
+      assert.has_error(function()
+        new_device({ id = "dev1", alerts = { "battery-low", "battery-low" } })
+      end)
+    end)
+
+
+    describe("get_alert()", function()
+
+      it("returns nil before anything was ever set", function()
+        local device = new_device({ id = "dev1" })
+
+        assert.is_nil(device:get_alert("battery-low"))
+      end)
+
+
+      it("returns the last message set", function()
+        local device = new_device({ id = "dev1" })
+        device:alert("battery-low", "battery at 5%")
+
+        assert.equals("battery at 5%", device:get_alert("battery-low"))
+      end)
+
+
+      it("returns nil again once cleared", function()
+        local device = new_device({ id = "dev1" })
+        device:alert("battery-low", "battery at 5%")
+        device:alert("battery-low")
+
+        assert.is_nil(device:get_alert("battery-low"))
+      end)
+
+
+      it("rejects an id outside the declared 'alerts' list", function()
+        local device = new_device({ id = "dev1", alerts = { "battery-low" } })
+
+        assert.has_error(function() device:get_alert("wifi-lost") end)
+      end)
+
+    end)
+
+
+    describe("clearing declared alerts on start", function()
+
+      it("clears every declared alert's retained topic", bc.timeout(3, function()
+        local observer = new_observer("observer")
+        -- a zero-length MQTT payload decodes as `nil`, not "", at the wire
+        -- level, so track receipt separately rather than keying off the payload.
+        local got_message, payload = {}, {}
+        observer:on("message", function(packet)
+          got_message[packet.topic] = true
+          payload[packet.topic] = packet.payload
+        end)
+        local subscribed = false
+        observer:on("subscribe", function() subscribed = true end)
+        observer:subscribe{ topic = "homie/5/dev1/$alert/+" }
+        bc.wait(function() return subscribed end)
+
+        local device = new_device({ id = "dev1", alerts = { "battery-low", "wifi-lost" } })
+        device:start()
+        bc.wait(function() return device:get_state() == "ready" end)
+
+        bc.wait(function()
+          return got_message["homie/5/dev1/$alert/battery-low"]
+             and got_message["homie/5/dev1/$alert/wifi-lost"]
+        end)
+        assert.is_true(payload["homie/5/dev1/$alert/battery-low"] == nil
+                        or payload["homie/5/dev1/$alert/battery-low"] == "")
+        assert.is_true(payload["homie/5/dev1/$alert/wifi-lost"] == nil
+                        or payload["homie/5/dev1/$alert/wifi-lost"] == "")
+      end))
+
+
+      it("does not publish anything when no 'alerts' were declared", bc.timeout(3, function()
+        local device = new_device({ id = "dev1" })
+        local publishes = {}
+        local original_publish = device.mqtt.publish
+        device.mqtt.publish = function(self, opts)
+          publishes[#publishes + 1] = opts.topic
+          return original_publish(self, opts)
+        end
+
+        device:start()
+        bc.wait(function() return device:get_state() == "ready" end)
+
+        for _, topic in ipairs(publishes) do
+          assert.does_not_match("%$alert/", topic)
+        end
+      end))
+
+    end)
+
   end)
 
 

@@ -84,7 +84,14 @@ back to `default` for anything it didn't hear back.
 ## 1.5 Alerts, logging and broadcasts
 
 * `device:alert(id, message)` publishes a retained `$alert/[id]`; call it
-  again with no message to clear it.
+  with no message (or `nil`) to clear it. `device:get_alert(id)` returns the
+  last message set, or `nil` if it's currently cleared -- this is the
+  device's own, process-local view, not read back from the broker, so it's
+  `nil` again right after every restart.
+* Pass `alerts = {"battery-low", "wifi-lost", ...}` to `Device.new` to
+  declare a fixed set of alert ids up front: `alert()`/`get_alert()` then
+  reject any other id, and every declared id gets cleared automatically on
+  `start()`. Without it, any id is accepted, unmanaged.
 * `device:log(level, message)` publishes a non-retained `$log/[level]`
   (`level` is one of `debug`, `info`, `warn`, `error`, `fatal`).
 * A `broadcast` table of `{ [topic] = handler }` entries lets the device react
