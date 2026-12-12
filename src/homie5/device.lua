@@ -651,10 +651,18 @@ end
 
 
 
--- Shared by the "ready" and "disconnected" FSM states: just announce $state.
+-- Shared by the "ready"/"reconfiguring"/"disconnected" FSM states: just
+-- announce $state. `transition_to` only ever passes back the *first* value
+-- an `enter` callback returns, and only ever as a go/no-go for the already-
+-- completed transition (see statemachine.lua's docs: "enter cannot reject or
+-- undo the transition... handle an entry operation's failure separately") --
+-- so a `nil, err` announce failure can't be reported through its return.
+-- Stash it on the device instead; `reconfigure()`/`commit()` read it back
+-- right after calling `transition_to`.
 local function announce_state_on_enter(state_name)
   return function(sm, ctx)
-    ctx.device:_announce_state(state_name)
+    ctx.device._announce_ok, ctx.device._announce_err =
+      ctx.device:_announce_state(state_name)
   end
 end
 
@@ -823,12 +831,22 @@ end
 --- Moves this device from `ready` into a lightweight reconfiguration window
 -- -- wire-level `$state = "init"`, same as the spec requires for any
 -- `$description` change -- so `add_child`/`remove_child` can be called.
--- Finish with `commit()`.
+-- Finish with `commit()`. The device is already in the reconfiguration
+-- window on return either way; a `nil+err` return only means the broker
+-- never acknowledged the `$state` announcement -- `add_child`/`remove_child`
+-- and `commit()` can still be used normally.
+-- @treturn[1] true
+-- @treturn[2] nil
+-- @treturn[2] string error message
 -- @see Device:commit
 function Device:reconfigure()
   assert(self.fsm:get_current_state() == "ready",
          "reconfigure() requires the device to be ready")
   self.fsm:transition_to("reconfiguring")
+  if not self._announce_ok then
+    return nil, self._announce_err
+  end
+  return true
 end
 
 
@@ -838,7 +856,9 @@ end
 -- `$description` exactly once with the final children list, announces
 -- `$state = "ready"` again, then clears every removed child's own retained
 -- topics (parent-update-first, per spec). Blocks until every publish
--- involved is acknowledged.
+-- involved is acknowledged. The device is already `ready` by the time this
+-- returns `nil+err` for the `$state` announcement itself not having been
+-- acknowledged -- call `reconfigure()`/`commit()` again to retry just that.
 -- @treturn[1] true
 -- @treturn[2] nil
 -- @treturn[2] string error message
@@ -859,6 +879,9 @@ function Device:commit()
   end
 
   self.fsm:transition_to("ready")
+  if not self._announce_ok then
+    return nil, self._announce_err
+  end
 
   for id, child in pairs(self._pending_removal) do
     if child.fsm:get_current_state() ~= "offline" then

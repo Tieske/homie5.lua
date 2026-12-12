@@ -785,6 +785,66 @@ describe("homie5.device", function()
     end))
 
 
+    it("reconfigure() surfaces a failed $state announcement instead of swallowing it",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local original_publish = device.mqtt.publish
+      device.mqtt.publish = function(self, opts)
+        if opts.topic == "homie/5/bridge/$state" and opts.payload == "init" then
+          return false, "simulated publish failure"
+        end
+        return original_publish(self, opts)
+      end
+
+      local ok, err = device:reconfigure()
+      device.mqtt.publish = original_publish
+
+      assert.is_nil(ok)
+      assert.matches("simulated publish failure", err)
+      -- the FSM already moved into the reconfiguration window either way --
+      -- only the broker never acknowledged being told about it
+      assert.equals("init", device:get_state())
+
+      -- a plain retry, broker reachable again, still works normally
+      assert.is_true(device:commit())
+    end))
+
+
+    it("commit() surfaces a failed final ready announcement instead of swallowing it",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:reconfigure()
+      local child = device:add_child("gas", child_opts())
+
+      local original_publish = device.mqtt.publish
+      device.mqtt.publish = function(self, opts)
+        if opts.topic == "homie/5/bridge/$state" and opts.payload == "ready" then
+          return false, "simulated publish failure"
+        end
+        return original_publish(self, opts)
+      end
+
+      local ok, err = device:commit()
+      device.mqtt.publish = original_publish
+
+      assert.is_nil(ok)
+      assert.matches("simulated publish failure", err)
+      -- the FSM already moved to "ready" structurally -- only the final
+      -- announce wasn't acknowledged; the child still came online regardless
+      assert.equals("ready", device:get_state())
+      assert.equals("ready", child:get_state())
+
+      -- a reconfigure()/commit() retry, broker reachable again, still works
+      device:reconfigure()
+      assert.is_true(device:commit())
+    end))
+
 
     it("remove_child() errors if the target still has children of its own", function()
       local device = new_device({ id = "bridge" })
