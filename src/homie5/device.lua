@@ -861,14 +861,16 @@ function Device:commit()
   self.fsm:transition_to("ready")
 
   for id, child in pairs(self._pending_removal) do
-    self._pending_removal[id] = nil
     if child.fsm:get_current_state() ~= "offline" then
       -- was actually published at some point; nothing to retract otherwise
       ok, err = self:_clear_child_topics(child)
       if not ok then
+        -- leave it in `_pending_removal` so a later `commit()` retries clearing
+        -- it instead of losing track of it entirely
         return nil, err
       end
     end
+    self._pending_removal[id] = nil
   end
 
   return true
