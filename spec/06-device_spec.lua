@@ -746,6 +746,46 @@ describe("homie5.device", function()
     end))
 
 
+    it("commit() keeps a removal queued for retry when clearing its topics fails",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:reconfigure()
+      device:add_child("gas", child_opts())
+      assert.is_true(device:commit())
+      bc.wait(function() return device.children.gas:get_state() == "ready" end)
+
+      local child = device.children.gas
+      device:reconfigure()
+      device:remove_child("gas")
+
+      local original_publish = device.mqtt.publish
+      device.mqtt.publish = function(self, opts)
+        if opts.topic == "homie/5/gas/$state" and opts.payload == "" then
+          return false, "simulated publish failure"
+        end
+        return original_publish(self, opts)
+      end
+
+      local ok, err = device:commit()
+      device.mqtt.publish = original_publish
+
+      assert.is_nil(ok)
+      assert.matches("simulated publish failure", err)
+      -- still queued for retry, not silently dropped
+      assert.equals(child, device._pending_removal.gas)
+
+      -- a later reconfigure()/commit() (with the broker reachable again)
+      -- retries clearing it
+      device:reconfigure()
+      assert.is_true(device:commit())
+      assert.is_nil(device._pending_removal.gas)
+    end))
+
+
+
     it("remove_child() errors if the target still has children of its own", function()
       local device = new_device({ id = "bridge" })
       local mid = device:add_child("mid", child_opts())
