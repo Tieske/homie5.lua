@@ -713,9 +713,8 @@ Device._device_fsm_class = StateMachine {
 
 
 -- Per-device connect/reconnect handling: re-announce if already `ready`,
--- otherwise (re)try the init sequence. Extracted from the old `_on_connect`
--- so it can be applied to every device in a tree, not only the one that
--- owns the connection -- see `_handle_connect_recursive`.
+-- otherwise (re)try the init sequence. Applied to every device in a tree,
+-- not only the one that owns the connection -- see `_handle_connect_recursive`.
 function Device:_handle_connect_self()
   local state = self.fsm:get_current_state()
 
