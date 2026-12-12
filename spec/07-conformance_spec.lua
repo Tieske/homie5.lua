@@ -127,4 +127,60 @@ describe("conformance: real broker", function()
     device2:stop()
   end))
 
+
+
+  it("restores a child's retained property across a reconnect of the whole tree",
+  bc.timeout(15, function()
+    if skip_if_unavailable() then return end
+
+    local function child_nodes_def()
+      return {
+        sensor = {
+          name = "Sensor",
+          properties = {
+            temp = { name = "Temperature", datatype = "integer", default = 0 },
+          },
+        },
+      }
+    end
+
+    local function new_tree(broker_state)
+      return new_device("bridge", {
+        broker_state = broker_state,
+        children = {
+          gas = {
+            name = "Gas meter",
+            homie = "5.0",
+            nodes = child_nodes_def(),
+            broker_state = broker_state,
+          },
+        },
+      })
+    end
+
+    local tree1 = new_tree(false)
+    tree1:start()
+    bc.wait(function() return tree1:get_state() == "ready" end)
+    bc.wait(function() return tree1.children.gas:get_state() == "ready" end)
+
+    assert.is_truthy(tree1.children.gas.nodes.sensor.properties.temp:set(42))
+    copas.pause(0.3) -- give the retained publish a moment to actually hit the wire
+
+    tree1:stop()
+
+    -- simulate the whole process restarting and reconnecting: fresh `Device`
+    -- instances, same ids, `broker_state` so each one restores from retained
+    -- state rather than its own hardcoded default
+    local tree2 = new_tree(2)
+    tree2:start()
+    bc.wait(function() return tree2:get_state() == "ready" end, 10)
+    bc.wait(function() return tree2.children.gas:get_state() == "ready" end, 10)
+
+    -- the child, not just the root, must have run its own restore-from-broker
+    -- sequence on reconnect of the shared connection
+    assert.equals(42, tree2.children.gas.nodes.sensor.properties.temp:get())
+
+    tree2:stop()
+  end))
+
 end)
