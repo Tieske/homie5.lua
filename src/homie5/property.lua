@@ -129,8 +129,9 @@ function Property:rset(pvalue)
   if self.device:_is_init_phase() then
     -- device is still in its init phase (which includes restoring state from
     -- the broker's $target topics), so we accept values here regardless of
-    -- `settable` -- see homie5-core-plan.md on why $target is used for every
-    -- retained property, not just settable ones.
+    -- `settable` -- $target is used for every retained property, not just
+    -- settable ones, since it also signals the device itself working toward
+    -- a value (e.g. a dimmer ramping), not only externally `/set`-driven changes.
     if not self.retained then
       self.device.logger:debug(
         "[homie] rset: skipping non-retained property during init phase '%s'", self.topic)
@@ -183,8 +184,9 @@ function Property:_set(value, pvalue)
 
   if self.retained then
     -- $target: signals the value the device is working towards, whether driven
-    -- by this remote `/set` or by the device's own internal logic -- see
-    -- homie5-core-plan.md on why this isn't restricted to settable properties.
+    -- by this remote `/set` or by the device's own internal logic -- not
+    -- restricted to settable properties, since a non-settable one can still
+    -- be mid-transition towards its next value (e.g. a sensor warming up).
     self.device:_send_property_target(self.topic, pvalue)
   end
 

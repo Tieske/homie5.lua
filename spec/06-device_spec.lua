@@ -623,4 +623,174 @@ describe("homie5.device", function()
 
   end)
 
+
+
+  describe("device hierarchy", function()
+
+    local function child_opts(opts)
+      opts = opts or {}
+      opts.homie = opts.homie or "5.0"
+      opts.name = opts.name or "Test Child"
+      opts.nodes = opts.nodes or {}
+      return opts
+    end
+
+
+    it("declared children come online together with the parent, sharing its connection",
+       bc.timeout(3, function()
+      local device = new_device({
+        id = "bridge",
+        children = { gas = child_opts({ name = "Gas meter" }) },
+      })
+      device:start()
+
+      bc.wait(function() return device:get_state() == "ready" end)
+      bc.wait(function() return device.children.gas:get_state() == "ready" end)
+
+      -- one shared connection: no separate broker connection for the child
+      assert.is_not_nil(find_broker_connection("bridge"))
+      assert.is_nil(find_broker_connection("gas"))
+    end))
+
+
+    it("add_child() before start() just registers, no broker activity", function()
+      local device = new_device({ id = "bridge" })
+      local child = device:add_child("gas", child_opts())
+
+      assert.equals("gas", child.id)
+      assert.is_nil(child:get_state())
+      assert.equals(child, device.children.gas)
+    end)
+
+
+    it("add_child()/remove_child() error once ready, outside a reconfigure() bracket",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      assert.has_error(function() device:add_child("gas", child_opts()) end)
+    end))
+
+
+    it("reconfigure()/commit() brings a newly added child online and lists it",
+       bc.timeout(3, function()
+      local parent_desc, child_state, subscribed_count = nil, nil, 0
+      local observer = new_observer("observer")
+      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
+      observer:on("message", function(packet)
+        if packet.topic == "homie/5/bridge/$description" then
+          parent_desc = packet.payload
+        elseif packet.topic == "homie/5/gas/$state" then
+          child_state = packet.payload
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/bridge/$description" }
+      observer:subscribe{ topic = "homie/5/gas/$state" }
+      bc.wait(function() return subscribed_count == 2 end)
+
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:reconfigure()
+      local child = device:add_child("gas", child_opts({ name = "Gas meter" }))
+      local ok = device:commit()
+
+      assert.is_true(ok)
+      assert.equals("ready", child:get_state())
+
+      bc.wait(function() return child_state == "ready" end)
+      bc.wait(function()
+        return parent_desc ~= nil and table_contains(cjson.decode(parent_desc).children, "gas")
+      end)
+    end))
+
+
+    it("reconfigure()/commit() clears a removed child's topics and delists it",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:reconfigure()
+      device:add_child("gas", child_opts())
+      assert.is_true(device:commit())
+      bc.wait(function() return device.children.gas:get_state() == "ready" end)
+
+      local got_state, state_payload, parent_desc, subscribed_count = false, nil, nil, 0
+      local observer = new_observer("observer")
+      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
+      observer:on("message", function(packet)
+        if packet.topic == "homie/5/gas/$state" then
+          got_state = true
+          state_payload = packet.payload
+        elseif packet.topic == "homie/5/bridge/$description" then
+          parent_desc = packet.payload
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/gas/$state" }
+      observer:subscribe{ topic = "homie/5/bridge/$description" }
+      bc.wait(function() return subscribed_count == 2 end)
+
+      device:reconfigure()
+      device:remove_child("gas")
+      assert.is_true(device:commit())
+
+      bc.wait(function() return got_state end)
+      assert.is_true(state_payload == nil or state_payload == "")
+
+      bc.wait(function()
+        return parent_desc ~= nil and not table_contains(cjson.decode(parent_desc).children, "gas")
+      end)
+    end))
+
+
+    it("remove_child() errors if the target still has children of its own", function()
+      local device = new_device({ id = "bridge" })
+      local mid = device:add_child("mid", child_opts())
+      mid:add_child("leaf", child_opts())
+
+      assert.has_error(function() device:remove_child("mid") end)
+    end)
+
+
+    it("computes root/parent ids correctly across nesting depth", function()
+      local device = new_device({ id = "root" })
+      local mid = device:add_child("mid", child_opts())
+      local leaf = mid:add_child("leaf", child_opts())
+
+      local root_desc = device:get_description()
+      assert.is_nil(root_desc.root)
+      assert.is_nil(root_desc.parent)
+
+      local mid_desc = mid:get_description()
+      assert.equals("root", mid_desc.root)
+      assert.equals("root", mid_desc.parent)
+
+      local leaf_desc = leaf:get_description()
+      assert.equals("root", leaf_desc.root)
+      assert.equals("mid", leaf_desc.parent)
+    end)
+
+
+    it("rejects a duplicate device id anywhere in the tree, not just among direct siblings",
+       function()
+      local device = new_device({ id = "bridge" })
+      local mid = device:add_child("mid", child_opts())
+
+      assert.has_error(function() mid:add_child("bridge", child_opts()) end)
+    end)
+
+
+    it("start()/stop() must be called on the root device", function()
+      local device = new_device({ id = "bridge" })
+      local child = device:add_child("gas", child_opts())
+
+      assert.has_error(function() child:start() end)
+      assert.has_error(function() child:stop() end)
+    end)
+
+  end)
+
 end)

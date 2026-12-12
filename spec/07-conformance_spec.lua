@@ -1,7 +1,6 @@
 --- Conformance tier: scenarios that need a real broker's retained-message
--- behaviour, which `FakeBroker4` deliberately does not implement (see
--- `homie5-core-plan.md`'s testability section). Skips gracefully when
--- neither docker nor podman is available.
+-- behaviour, which `FakeBroker4` deliberately does not implement. Skips
+-- gracefully when neither docker nor podman is available.
 
 local copas = require "copas"
 local mqtt = require "mqtt"
