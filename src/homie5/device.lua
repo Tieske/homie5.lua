@@ -390,6 +390,11 @@ end
 
 
 -- Publishes $description plus every retained property's value and $target.
+-- A retained property that still has no value (no `default`, and nothing
+-- restored from the broker) is skipped entirely, rather than publishing a
+-- placeholder -- so a timeseries logger subscribed to it sees no datapoint
+-- at all until the device has a real value to report, instead of a bogus
+-- one appearing on every restart.
 function Device:_publish_device()
   local topics = {}
   local topic, payload = self:_description_topic()
@@ -397,9 +402,12 @@ function Device:_publish_device()
   for _, node in pairs(self.nodes) do
     for _, prop in pairs(node.properties) do
       if prop.retained then
-        local pvalue = prop:pack(prop:get())
-        topics[prop.topic] = pvalue
-        topics[prop.topic .. "/$target"] = pvalue
+        local value = prop:get()
+        if value ~= nil then
+          local pvalue = prop:pack(value)
+          topics[prop.topic] = pvalue
+          topics[prop.topic .. "/$target"] = pvalue
+        end
       end
     end
   end
