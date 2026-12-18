@@ -34,6 +34,24 @@ describe("homie5.node", function()
       }, node:get_description())
     end)
 
+
+    it("omits '$profile' when no profile was declared", function()
+      local node = setmetatable({ name = "My Node", properties = {} }, Node)
+
+      assert.is_nil(node:get_description()["$profile"])
+    end)
+
+
+    it("includes '$profile' as-is when declared", function()
+      local node = setmetatable({
+        name = "My Node",
+        properties = {},
+        profile = { "homie-sensor-temperature/1/3" },
+      }, Node)
+
+      assert.same({ "homie-sensor-temperature/1/3" }, node:get_description()["$profile"])
+    end)
+
   end)
 
 end)

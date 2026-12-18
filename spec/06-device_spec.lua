@@ -212,6 +212,97 @@ describe("homie5.device", function()
 
 
 
+  describe("$profile", function()
+
+    local function new_profiled_device(opts)
+      opts.nodes = {
+        sensor = {
+          name = "Sensor",
+          profile = { "homie-sensor-temperature/1/3" },
+          properties = {
+            temp = { name = "Temperature", datatype = "integer", default = 21 },
+          },
+        },
+      }
+      return new_device(opts)
+    end
+
+
+    it("lists the node's '$profile' and the auto-derived extension in $description",
+       bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet.payload end)
+      observer:subscribe{ topic = "homie/5/dev1/$description" }
+      bc.wait(function() return subscribed end)
+
+      new_profiled_device({ id = "dev1" }):start()
+
+      bc.wait(function() return received ~= nil end)
+      local description = cjson.decode(received)
+
+      assert.same({ "homie-sensor-temperature/1/3" }, description.nodes.sensor["$profile"])
+      assert.same({ "nl.thijsschreijer.profiles:1.0" }, description.extensions)
+    end))
+
+
+    it("publishes the nested '$profile/<name>/<major>' = minor topic",
+       bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet)
+        received = packet.payload
+      end)
+      observer:subscribe{ topic = "homie/5/dev1/sensor/$profile/homie-sensor-temperature/1" }
+      bc.wait(function() return subscribed end)
+
+      new_profiled_device({ id = "dev1" }):start()
+
+      bc.wait(function() return received ~= nil end)
+      assert.equals("3", received)
+    end))
+
+
+    it("lists a device-level '$profile' and the auto-derived extension in $description",
+       bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet.payload end)
+      observer:subscribe{ topic = "homie/5/dev1/$description" }
+      bc.wait(function() return subscribed end)
+
+      new_device({ id = "dev1", profile = { "homie-light-dimmable/1/0" } }):start()
+
+      bc.wait(function() return received ~= nil end)
+      local description = cjson.decode(received)
+
+      assert.same({ "homie-light-dimmable/1/0" }, description["$profile"])
+      assert.same({ "nl.thijsschreijer.profiles:1.0" }, description.extensions)
+    end))
+
+
+    it("publishes the device-level nested '$profile/<name>/<major>' = minor topic",
+       bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local received, subscribed = nil, false
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet) received = packet.payload end)
+      observer:subscribe{ topic = "homie/5/dev1/$profile/homie-light-dimmable/1" }
+      bc.wait(function() return subscribed end)
+
+      new_device({ id = "dev1", profile = { "homie-light-dimmable/1/0" } }):start()
+
+      bc.wait(function() return received ~= nil end)
+      assert.equals("0", received)
+    end))
+
+  end)
+
+
+
   describe("retained property publishing", function()
 
     it("publishes both the value and $target for a retained property", bc.timeout(3, function()
@@ -785,6 +876,76 @@ describe("homie5.device", function()
       bc.wait(function()
         return parent_desc ~= nil and not table_contains(cjson.decode(parent_desc).children, "gas")
       end)
+    end))
+
+
+    it("reconfigure()/commit() clears a removed child's '$profile' sub-topics too",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:reconfigure()
+      device:add_child("gas", child_opts({
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            profile = { "homie-sensor-volume/1/0" },
+            properties = {
+              value = { name = "Volume", datatype = "float" },
+            },
+          },
+        },
+      }))
+      assert.is_true(device:commit())
+      bc.wait(function() return device.children.gas:get_state() == "ready" end)
+
+      local profile_cleared, subscribed = false, false
+      local observer = new_observer("observer")
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet)
+        if packet.payload == nil or packet.payload == "" then
+          profile_cleared = true
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/gas/sensor/$profile/homie-sensor-volume/1" }
+      bc.wait(function() return subscribed end)
+
+      device:reconfigure()
+      device:remove_child("gas")
+      assert.is_true(device:commit())
+
+      bc.wait(function() return profile_cleared end)
+    end))
+
+
+    it("reconfigure()/commit() clears a removed child's device-level '$profile' sub-topics too",
+       bc.timeout(3, function()
+      local device = new_device({ id = "bridge" })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      device:reconfigure()
+      device:add_child("gas", child_opts({ profile = { "homie-sensor/1/0" } }))
+      assert.is_true(device:commit())
+      bc.wait(function() return device.children.gas:get_state() == "ready" end)
+
+      local profile_cleared, subscribed = false, false
+      local observer = new_observer("observer")
+      observer:on("subscribe", function() subscribed = true end)
+      observer:on("message", function(packet)
+        if packet.payload == nil or packet.payload == "" then
+          profile_cleared = true
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/gas/$profile/homie-sensor/1" }
+      bc.wait(function() return subscribed end)
+
+      device:reconfigure()
+      device:remove_child("gas")
+      assert.is_true(device:commit())
+
+      bc.wait(function() return profile_cleared end)
     end))
 
 

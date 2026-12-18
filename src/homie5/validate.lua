@@ -89,6 +89,56 @@ end
 
 
 
+--- Validates a single `$profile` entry string, as defined by
+-- `homie5-device-profiles` (not part of the Homie 5 core spec): a packed
+-- `name/major/minor` string, e.g. `"homie-sensor-temperature/1/3"`. Only the
+-- wire-format shape is checked here -- whether `name` is an actually-defined
+-- capability/device profile is `homie5-device-profiles`' own concern, not
+-- this library's.
+-- @tparam string entry the profile entry to validate
+-- @treturn[1] string name
+-- @treturn[1] string major
+-- @treturn[1] string minor
+-- @treturn[2] nil
+-- @treturn[2] string error message
+function _M.validate_profile_entry(entry)
+  if type(entry) ~= "string" then
+    return nil, "expected profile entry to be a string"
+  end
+  local name, major, minor = entry:match("^(.-)/(%d+)/(%d+)$")
+  if not name then
+    return nil, ("invalid profile entry '%s', expected 'name/major/minor'"):format(entry)
+  end
+  local ok, err = _M.validate_segment(name)
+  if not ok then
+    return nil, ("invalid profile entry '%s': %s"):format(entry, err)
+  end
+  return name, major, minor
+end
+
+
+
+--- Validates a `profile` array (the `homie5-device-profiles` `$profile`
+-- extension -- see `validate_profile_entry`).
+-- @tparam table profile array of `name/major/minor` strings
+-- @treturn[1] table the (unchanged) profile array
+-- @treturn[2] nil
+-- @treturn[2] string error message
+function _M.validate_profile(profile)
+  if type(profile) ~= "table" then
+    return nil, "expected `profile` to be a table/array of strings"
+  end
+  for i, entry in ipairs(profile) do
+    local ok, err = _M.validate_profile_entry(entry)
+    if not ok then
+      return nil, ("bad profile entry #%d: %s"):format(i, err)
+    end
+  end
+  return profile
+end
+
+
+
 --- Validates a single property declaration table.
 -- @tparam table prop the property table to verify (already given id/node/device/topic,
 -- and a `Property` metatable)
@@ -239,6 +289,13 @@ function _M.validate_node(node, device)
     return nil, err
   end
 
+  if node.profile ~= nil then
+    ok, err = _M.validate_profile(node.profile)
+    if not ok then
+      return nil, err
+    end
+  end
+
   for key in pairs(node) do
     if not ({
         name = true,
@@ -246,6 +303,7 @@ function _M.validate_node(node, device)
         id = true,
         device = true,
         super = true,
+        profile = true,
       })[key] then
       return nil, "node contains unknown key '" .. tostring(key) .. "'"
     end
@@ -316,12 +374,16 @@ function _M.validate_device(device)
     return nil, "expected `device.state` to be 'nil', since it is managed by the homie library"
   end
 
-  if type(device.extensions) ~= "table" then
-    if device.extensions ~= nil then
-      return nil, "expected `device.extensions` to be a table/array"
+  if device.extensions ~= nil then
+    return nil, "expected `device.extensions` to be 'nil', since it is auto-derived " ..
+                "from the device's and its nodes' `profile` fields"
+  end
+
+  if device.profile ~= nil then
+    local ok, err = _M.validate_profile(device.profile)
+    if not ok then
+      return nil, err
     end
-  elseif #device.extensions > 0 then
-    return nil, "expected `device.extensions` to be an empty table, since none are supported yet"
   end
 
   if type(device.nodes) ~= "table" then
