@@ -1,8 +1,25 @@
 --- Generic utilities.
 
 local Semaphore = require "copas.semaphore"
+local cjson = require "cjson.safe"
 
 local _M = {}
+
+
+
+--- Marks a table as a JSON array for `cjson`'s encoder (an empty Lua table
+-- would otherwise encode as `{}`, not `[]`). Passes `nil` through unchanged.
+-- @tparam[opt] table t the table to mark
+-- @treturn table|nil the same table, marked as an array
+function _M.json_array(t)
+  if t == nil then
+    return nil
+  end
+  if type(t) ~= "table" then
+    error(("expected a table, got: %s"):format(type(t)), 2)
+  end
+  return setmetatable(t, cjson.array_mt)
+end
 
 
 

@@ -50,17 +50,10 @@ local VALID_LOG_LEVELS = {
   fatal = true,
 }
 
-
--- mark a table as an array for jsonification, or if nil, passes it through
-local function json_array(t)
-  if t == nil then
-    return nil
-  end
-  if type(t) ~= "table" then
-    error(("expected a table, got: %s"):format(type(t)), 2)
-  end
-  return setmetatable(t, cjson.array_mt)
-end
+-- the `homie5-device-profiles` extension id/version this library advertises
+-- in `$description.extensions` whenever any node declares a `profile` --
+-- provisional until registered for real via a PR to `homieiot/convention`.
+local PROFILE_EXTENSION_ID = "nl.thijsschreijer.profiles:1.0"
 
 
 -- splits an MQTT topic into its '/'-separated segments, for mediator2 dispatch.
@@ -352,16 +345,36 @@ function Device:get_description()
     children_ids[#children_ids + 1] = id
   end
 
+  -- auto-derived, same as `children` above: whenever the device itself, or
+  -- any of its nodes, declares a `profile`, the matching extension-id gets
+  -- listed here -- the caller never sets `extensions` itself (see
+  -- `validate_device`).
+  local extensions = {}
+  if self.profile then
+    extensions[1] = PROFILE_EXTENSION_ID
+  else
+    for _, node in pairs(self.nodes) do
+      if node.profile then
+        extensions[1] = PROFILE_EXTENSION_ID
+        break
+      end
+    end
+  end
+
   local description = {
     homie = self.homie,
     version = 1, -- no description-versioning scheme implemented yet
     name = self.name,
     nodes = {},
-    children = json_array(children_ids),
+    children = utils.json_array(children_ids),
     root = self.root_id,     -- nil for the root device itself, per spec
     parent = self.parent_id, -- nil for the root device itself, per spec
-    extensions = json_array({}),
+    extensions = utils.json_array(extensions),
   }
+
+  if self.profile then
+    description["$profile"] = utils.json_array(self.profile)
+  end
 
   for nodeid, node in pairs(self.nodes) do
     description.nodes[nodeid] = node:get_description()
@@ -399,7 +412,19 @@ function Device:_publish_device()
   local topics = {}
   local topic, payload = self:_description_topic()
   topics[topic] = payload
+  if self.profile then
+    for _, entry in ipairs(self.profile) do
+      local name, major, minor = validate.validate_profile_entry(entry)
+      topics[self.base_topic .. "$profile/" .. name .. "/" .. major] = minor
+    end
+  end
   for _, node in pairs(self.nodes) do
+    if node.profile then
+      for _, entry in ipairs(node.profile) do
+        local name, major, minor = validate.validate_profile_entry(entry)
+        topics[self.base_topic .. node.id .. "/$profile/" .. name .. "/" .. major] = minor
+      end
+    end
     for _, prop in pairs(node.properties) do
       if prop.retained then
         local value = prop:get()
@@ -926,7 +951,19 @@ function Device:_clear_child_topics(child)
   for id in pairs(child._alert_state) do
     topics[child.base_topic .. "$alert/" .. id] = ""
   end
+  if child.profile then
+    for _, entry in ipairs(child.profile) do
+      local name, major = validate.validate_profile_entry(entry)
+      topics[child.base_topic .. "$profile/" .. name .. "/" .. major] = ""
+    end
+  end
   for _, node in pairs(child.nodes) do
+    if node.profile then
+      for _, entry in ipairs(node.profile) do
+        local name, major = validate.validate_profile_entry(entry)
+        topics[child.base_topic .. node.id .. "/$profile/" .. name .. "/" .. major] = ""
+      end
+    end
     for _, prop in pairs(node.properties) do
       topics[prop.topic] = ""
       if prop.retained then
@@ -985,7 +1022,6 @@ end
 
 if _G._TEST then
   -- export local functions for test purposes
-  Device._json_array = json_array
   Device._split_topic = split_topic
 end
 

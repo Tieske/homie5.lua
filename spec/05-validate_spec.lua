@@ -134,6 +134,80 @@ describe("homie5.validate", function()
 
 
 
+  describe("validate_profile_entry()", function()
+
+    it("accepts a well-formed 'name/major/minor' entry", function()
+      local name, major, minor = validate.validate_profile_entry("homie-sensor-temperature/1/3")
+      assert.equals("homie-sensor-temperature", name)
+      assert.equals("1", major)
+      assert.equals("3", minor)
+    end)
+
+
+    it("rejects a non-string", function()
+      local v, err = validate.validate_profile_entry(42)
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+
+    it("rejects an entry missing the major/minor parts", function()
+      local v, err = validate.validate_profile_entry("homie-sensor-temperature")
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+
+    it("rejects an entry with a non-numeric major/minor part", function()
+      local v, err = validate.validate_profile_entry("homie-sensor-temperature/x/3")
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+
+    it("rejects an entry whose name is not a valid Homie segment", function()
+      local v, err = validate.validate_profile_entry("Homie-Sensor/1/3")
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+  end)
+
+
+
+  describe("validate_profile()", function()
+
+    it("accepts an array of well-formed entries", function()
+      local v = validate.validate_profile {
+        "homie-sensor-temperature/1/3",
+        "power-switch/1/0",
+      }
+      assert.is_table(v)
+    end)
+
+
+    it("accepts an empty array", function()
+      assert.is_table((validate.validate_profile({})))
+    end)
+
+
+    it("rejects a non-table", function()
+      local v, err = validate.validate_profile("nope")
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+
+    it("rejects an array with a bad entry", function()
+      local v, err = validate.validate_profile { "homie-sensor-temperature/1/3", "bogus" }
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+  end)
+
+
+
   describe("validate_property()", function()
 
     it("defaults settable to false and retained to true", function()
@@ -275,6 +349,23 @@ describe("homie5.validate", function()
       assert.is_string(err)
     end)
 
+
+    it("accepts a declared 'profile'", function()
+      local v = validate.validate_node({
+        name = "x", properties = {}, profile = { "homie-sensor-temperature/1/3" },
+      }, { base_topic = "x" })
+      assert.is_table(v)
+    end)
+
+
+    it("rejects a bad 'profile'", function()
+      local v, err = validate.validate_node({
+        name = "x", properties = {}, profile = { "bogus" },
+      }, { base_topic = "x" })
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
   end)
 
 
@@ -363,9 +454,28 @@ describe("homie5.validate", function()
     end)
 
 
-    it("rejects a non-empty extensions list", function()
+    it("rejects a pre-set 'extensions' field", function()
       local device = new_device()
       device.extensions = { "org.example.ext" }
+
+      local v, err = validate.validate_device(device)
+      assert.is_nil(v)
+      assert.is_string(err)
+    end)
+
+
+    it("accepts a declared 'profile'", function()
+      local device = new_device()
+      device.profile = { "homie-light-dimmable/1/0" }
+
+      local v = validate.validate_device(device)
+      assert.is_table(v)
+    end)
+
+
+    it("rejects a bad 'profile'", function()
+      local device = new_device()
+      device.profile = { "bogus" }
 
       local v, err = validate.validate_device(device)
       assert.is_nil(v)

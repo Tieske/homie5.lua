@@ -3,6 +3,8 @@
 -- it has no lifecycle behaviour of its own. See `homie5.device` for how nodes
 -- are declared.
 
+local utils = require "homie5.utils"
+
 local Node = {}
 Node.__index = Node
 
@@ -24,6 +26,12 @@ Node.__index = Node
 
 
 
+--- The node's `homie5-device-profiles` `$profile` entries, if declared
+-- (array of `name/major/minor` strings; read-only).
+-- @field Node.profile
+
+
+
 --- Returns a newly built description table of the node, for the device's `$description`.
 -- @treturn table
 function Node:get_description()
@@ -31,6 +39,10 @@ function Node:get_description()
     name = self.name,
     properties = {},
   }
+
+  if self.profile then
+    description["$profile"] = utils.json_array(self.profile)
+  end
 
   for property_id, property in pairs(self.properties) do
     description.properties[property_id] = property:get_description()
