@@ -248,6 +248,48 @@ describe("homie5.device", function()
       assert.equals("21", target_seen)
     end))
 
+
+    it("publishes nothing for a retained property with no 'default' and no value yet",
+       bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local description_seen, value_seen, target_seen, subscribed_count = nil, nil, nil, 0
+
+      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
+      observer:on("message", function(packet)
+        if packet.topic == "homie/5/dev1/$description" then
+          description_seen = packet.payload
+        elseif packet.topic == "homie/5/dev1/sensor/temp" then
+          value_seen = packet.payload
+        elseif packet.topic == "homie/5/dev1/sensor/temp/$target" then
+          target_seen = packet.payload
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/dev1/$description" }
+      observer:subscribe{ topic = "homie/5/dev1/sensor/temp" }
+      observer:subscribe{ topic = "homie/5/dev1/sensor/temp/$target" }
+      bc.wait(function() return subscribed_count == 3 end)
+
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer" },
+            },
+          },
+        },
+      })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+      copas.pause(0.2) -- give any (unwanted) retained publish a chance to arrive
+
+      assert.is_not_nil(description_seen) -- $description itself still goes out
+      assert.is_nil(value_seen)
+      assert.is_nil(target_seen)
+      assert.is_nil(device.nodes.sensor.properties.temp:get())
+    end))
+
   end)
 
 
