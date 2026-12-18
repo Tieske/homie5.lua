@@ -183,4 +183,53 @@ describe("conformance: real broker", function()
     tree2:stop()
   end))
 
+
+
+  it("re-announces every device in a tree (not just the root) after a live reconnect",
+  bc.timeout(10, function()
+    if skip_if_unavailable() then return end
+
+    local tree = new_device("bridge", {
+      children = {
+        gas = { name = "Gas meter", homie = "5.0", nodes = {} },
+      },
+    })
+    tree:start()
+    bc.wait(function() return tree:get_state() == "ready" end)
+    bc.wait(function() return tree.children.gas:get_state() == "ready" end)
+
+    local root_ready_count, child_ready_count = 0, 0
+    local observer = new_client("observer")
+    observer:on("message", function(packet)
+      if packet.payload == "ready" then
+        if packet.topic == "homie/5/bridge/$state" then
+          root_ready_count = root_ready_count + 1
+        elseif packet.topic == "homie/5/gas/$state" then
+          child_ready_count = child_ready_count + 1
+        end
+      end
+    end)
+    local subscribed_count = 0
+    observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
+    observer:subscribe{ topic = "homie/5/bridge/$state" }
+    observer:subscribe{ topic = "homie/5/gas/$state" }
+    bc.wait(function() return subscribed_count == 2 end)
+
+    -- $state is retained, so subscribing above already delivered one "ready"
+    -- for each device -- wait for that before forcing the reconnect, so the
+    -- counts below cleanly isolate what the reconnect itself re-announces.
+    bc.wait(function() return root_ready_count == 1 and child_ready_count == 1 end)
+
+    -- Force a live reconnect of the shared connection: luamqtt's own
+    -- `reconnect` backoff defaults to 30s, far too slow for a test, so
+    -- reset `last_connect_time` to make it retry on the very next
+    -- `step()` instead of waiting out the backoff.
+    tree.mqtt:close_connection("simulated test disconnect")
+    tree.mqtt.last_connect_time = 0
+
+    bc.wait(function() return root_ready_count == 2 and child_ready_count == 2 end, 8)
+
+    tree:stop()
+  end))
+
 end)
