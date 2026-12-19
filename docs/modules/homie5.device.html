@@ -83,8 +83,20 @@
 	<td class="summary">Initializer, called upon instantiation.</td>
 	</tr>
 	<tr>
+	<td class="name" nowrap><a href="#Device:add_child">Device:add_child (id[, opts={}])</a></td>
+	<td class="summary">Adds a child device to this device's tree.</td>
+	</tr>
+	<tr>
 	<td class="name" nowrap><a href="#Device:alert">Device:alert (id[, message])</a></td>
 	<td class="summary">Publishes (or clears) a device alert on <code>$alert/[id]</code>.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:commit">Device:commit ()</a></td>
+	<td class="summary">Ends a <code>reconfigure()</code> window: brings every newly-added child fully
+ online (child-first, per spec), republishes this device's own
+ <code>$description</code> exactly once with the final children list, announces
+ <code>$state = &quot;ready&quot;</code> again, then clears every removed child's own retained
+ topics (parent-update-first, per spec).</td>
 	</tr>
 	<tr>
 	<td class="name" nowrap><a href="#Device:get_alert">Device:get_alert (id)</a></td>
@@ -105,13 +117,24 @@
 	<td class="summary">Publishes a non-retained log message on <code>$log/[level]</code>.</td>
 	</tr>
 	<tr>
+	<td class="name" nowrap><a href="#Device:reconfigure">Device:reconfigure ()</a></td>
+	<td class="summary">Moves this device from <code>ready</code> into a lightweight reconfiguration window
+ -- wire-level <code>$state = &quot;init&quot;</code>, same as the spec requires for any
+ <code>$description</code> change -- so <a href="../modules/homie5.device.html#Device:add_child">add_child</a>/<a href="../modules/homie5.device.html#Device:remove_child">remove_child</a> can be called.</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#Device:remove_child">Device:remove_child (id)</a></td>
+	<td class="summary">Removes a child device, following the same timing rules as <a href="../modules/homie5.device.html#Device:add_child">add_child</a>.</td>
+	</tr>
+	<tr>
 	<td class="name" nowrap><a href="#Device:start">Device:start ()</a></td>
 	<td class="summary">Starts the device.</td>
 	</tr>
 	<tr>
 	<td class="name" nowrap><a href="#Device:stop">Device:stop ()</a></td>
-	<td class="summary">Stops the device cleanly: announces <code>$state = disconnected</code>, then shuts
- down the MQTT client (which disables any further reconnects).</td>
+	<td class="summary">Stops the device cleanly: announces <code>$state = disconnected</code> for every
+ device in the tree, then shuts down the shared MQTT client (which
+ disables any further reconnects).</td>
 	</tr>
 	<tr>
 	<td class="name" nowrap><a href="#Device:verify_initial_values">Device:verify_initial_values ()</a></td>
@@ -195,6 +218,49 @@
 
 </dd>
     <dt>
+    <a name = "Device:add_child"></a>
+    <strong>Device:add_child (id[, opts={}])</strong>
+    </dt>
+    <dd>
+    Adds a child device to this device's tree.  Before this device has ever
+ been <code>ready</code> (including before the first <code>start()</code>, or while still
+ connecting for the first time), this just registers the child -- it comes
+ online together with this device, no broker activity yet. Once this
+ device is <code>ready</code>, call <code>reconfigure()</code> first; <a href="../modules/homie5.device.html#Device:add_child">add_child</a> then only
+ mutates the children list, with the actual publishing done by <code>commit()</code>.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">id</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the child's device id, unique across the whole tree
+        </li>
+        <li><span class="parameter">opts</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         same as <a href="../modules/homie5.device.html#Device.new">Device.new</a>'s <code>opts</code>, except <code>domain</code>
+ (inherited from this device) and <code>id</code> (use the <code>id</code> argument instead)
+         (<em>default</em> {})
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">Device</span></span>
+        the newly created child device
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <li><a href="../modules/homie5.device.html#Device:remove_child">Device:remove_child</a></li>
+         <li><a href="../modules/homie5.device.html#Device:reconfigure">Device:reconfigure</a></li>
+    </ul>
+
+
+</dd>
+    <dt>
     <a name = "Device:alert"></a>
     <strong>Device:alert (id[, message])</strong>
     </dt>
@@ -229,6 +295,50 @@
     <h3>See also:</h3>
     <ul>
          <a href="../modules/homie5.device.html#Device:get_alert">Device:get_alert</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Device:commit"></a>
+    <strong>Device:commit ()</strong>
+    </dt>
+    <dd>
+    Ends a <code>reconfigure()</code> window: brings every newly-added child fully
+ online (child-first, per spec), republishes this device's own
+ <code>$description</code> exactly once with the final children list, announces
+ <code>$state = &quot;ready&quot;</code> again, then clears every removed child's own retained
+ topics (parent-update-first, per spec).  Blocks until every publish
+ involved is acknowledged. The device is already <code>ready</code> by the time this
+ returns <code>nil+err</code> for the <code>$state</code> announcement itself not having been
+ acknowledged -- call <code>reconfigure()</code>/<code>commit()</code> again to retry just that.
+
+
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">true</span></span>
+
+
+
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.device.html#Device:reconfigure">Device:reconfigure</a>
     </ul>
 
 
@@ -347,6 +457,75 @@
 
 </dd>
     <dt>
+    <a name = "Device:reconfigure"></a>
+    <strong>Device:reconfigure ()</strong>
+    </dt>
+    <dd>
+    Moves this device from <code>ready</code> into a lightweight reconfiguration window
+ -- wire-level <code>$state = &quot;init&quot;</code>, same as the spec requires for any
+ <code>$description</code> change -- so <a href="../modules/homie5.device.html#Device:add_child">add_child</a>/<a href="../modules/homie5.device.html#Device:remove_child">remove_child</a> can be called.
+ Finish with <code>commit()</code>. The device is already in the reconfiguration
+ window on return either way; a <code>nil+err</code> return only means the broker
+ never acknowledged the <code>$state</code> announcement -- <a href="../modules/homie5.device.html#Device:add_child">add_child</a>/<a href="../modules/homie5.device.html#Device:remove_child">remove_child</a>
+ and <code>commit()</code> can still be used normally.
+
+
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><span class="type">true</span></span>
+
+
+
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+    <h3>See also:</h3>
+    <ul>
+         <a href="../modules/homie5.device.html#Device:commit">Device:commit</a>
+    </ul>
+
+
+</dd>
+    <dt>
+    <a name = "Device:remove_child"></a>
+    <strong>Device:remove_child (id)</strong>
+    </dt>
+    <dd>
+    Removes a child device, following the same timing rules as <a href="../modules/homie5.device.html#Device:add_child">add_child</a>.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">id</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the child's device id
+        </li>
+    </ul>
+
+
+
+    <h3>See also:</h3>
+    <ul>
+         <li><a href="../modules/homie5.device.html#Device:add_child">Device:add_child</a></li>
+         <li><a href="../modules/homie5.device.html#Device:reconfigure">Device:reconfigure</a></li>
+    </ul>
+
+
+</dd>
+    <dt>
     <a name = "Device:start"></a>
     <strong>Device:start ()</strong>
     </dt>
@@ -355,7 +534,8 @@
  the Copas MQTT loop. The device will connect, go through its init sequence
  (publishing <code>$description</code> and subscriptions, recovering state from the
  broker if configured to), reach <code>ready</code>, and reconnect automatically on
- connection loss.
+ connection loss. Must be called on the root device -- a child comes online
+ automatically together with its tree, see <a href="../modules/homie5.device.html#Device:add_child">add_child</a>.
 
 
 
@@ -369,8 +549,9 @@
     <strong>Device:stop ()</strong>
     </dt>
     <dd>
-    Stops the device cleanly: announces <code>$state = disconnected</code>, then shuts
- down the MQTT client (which disables any further reconnects).
+    Stops the device cleanly: announces <code>$state = disconnected</code> for every
+ device in the tree, then shuts down the shared MQTT client (which
+ disables any further reconnects).  Must be called on the root device.
 
 
 

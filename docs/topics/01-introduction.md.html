@@ -38,6 +38,7 @@
 <li><a href="#1_3_Device_lifecycle">1.3 Device lifecycle </a></li>
 <li><a href="#1_4_Restoring_state_across_restarts">1.4 Restoring state across restarts </a></li>
 <li><a href="#1_5_Alerts__logging_and_broadcasts">1.5 Alerts, logging and broadcasts </a></li>
+<li><a href="#1_6_Device_hierarchy">1.6 Device hierarchy </a></li>
 </ul>
 
 
@@ -219,6 +220,67 @@ a plain console logger during development, so nothing is published to <code>$log
 at all. See <a href="../modules/homie5.logging.html#">homie5.logging</a> for building one by hand (e.g. to pick a
 different <code>backup_logger</code>), and for internal library diagnostics: every
 <code>Device</code> logs its own lifecycle at <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a> level through <code>device.logger</code>.</p>
+
+<p><a name="1_6_Device_hierarchy"></a></p>
+<h2>1.6 Device hierarchy</h2>
+
+<p>A device can have child devices of its own -- each a full sibling device
+(own <code>$state</code>/<code>$description</code>/<code>$log</code>/etc., own base topic), sharing the
+parent's MQTT connection rather than opening a new one. Only the root
+device carries the MQTT Last-Will-and-Testament; a child is simply any
+device with a parent.</p>
+
+<p>Declare children up front, the same way as <code>nodes</code>:</p>
+
+
+<pre>
+<span class="keyword">local</span> device = Device.<span class="function-name">new</span> {
+  id = <span class="string">"p1-bridge"</span>,
+  ...
+  children = {
+    electricity = { homie = <span class="string">"5.0"</span>, name = <span class="string">"Electricity meter"</span>, nodes = {...} },
+    gas         = { homie = <span class="string">"5.0"</span>, name = <span class="string">"Gas meter"</span>, nodes = {...} },
+  },
+}
+device:<span class="function-name">start</span>()
+</pre>
+
+
+<p>Children declared this way come online together with the device on
+<code>start()</code>. To add or remove a child while already running, bracket the
+change with <code>reconfigure()</code>/<code>commit()</code>:</p>
+
+
+<pre>
+device:<span class="function-name">reconfigure</span>()
+<span class="keyword">local</span> gas = device:<span class="function-name">add_child</span>(<span class="string">"gas"</span>, { homie = <span class="string">"5.0"</span>, name = <span class="string">"Gas meter"</span>, nodes = {...} })
+device:<span class="function-name">remove_child</span>(<span class="string">"some-other-child"</span>)
+<span class="keyword">local</span> ok, err = device:<span class="function-name">commit</span>()
+</pre>
+
+
+<p><code>reconfigure()</code> moves the device into a brief reconfiguration window
+(<code>device:get_state()</code> reports <code>&quot;init&quot;</code>, same as the spec requires for any
+<code>$description</code> change); <code>add_child</code>/<code>remove_child</code> just edit the children
+list; <code>commit()</code> does the actual work in one fixed, blocking, acked
+sequence: bring every newly added child fully online first, republish this
+device's own <code>$description</code> exactly once with the final children list and
+announce <code>$state = &quot;ready&quot;</code> again, then clear every removed child's own
+retained topics. Batch as many additions/removals as needed inside one
+<code>reconfigure()</code>/<code>commit()</code> bracket -- it only republishes the parent's
+description once, however many children changed.</p>
+
+<p><code>add_child</code>/<code>remove_child</code> outside that bracket, while the device is
+already <code>ready</code>, raise an error telling you to <code>reconfigure()</code> first.
+Before the device has ever been <code>ready</code> (including before the first
+<code>start()</code>), they're unrestricted -- that's how the <code>children = {...}</code>
+declaration above works under the hood.</p>
+
+<p>A child can have children of its own (no nesting-depth limit, per spec),
+using the same <code>add_child</code>/<code>remove_child</code>/<code>reconfigure</code>/<code>commit</code> methods --
+there's nothing root-specific about them. <code>remove_child</code> errors if the
+target still has children of its own; remove those first. <code>start()</code>/
+<code>stop()</code> remain root-only, since only the root owns the actual connection.</p>
 
 
 </div> <!-- id="content" -->

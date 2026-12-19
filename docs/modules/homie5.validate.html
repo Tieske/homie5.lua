@@ -94,6 +94,17 @@
 	<td class="summary">Validates a <code>nodes</code> table, decorating each entry into a <code>Node</code> instance.</td>
 	</tr>
 	<tr>
+	<td class="name" nowrap><a href="#validate_profile">validate_profile (profile)</a></td>
+	<td class="summary">Validates a <code>profile</code> array (the <code>homie5-device-profiles</code> <code>$profile</code>
+ extension -- see <a href="../modules/homie5.validate.html#validate_profile_entry">validate_profile_entry</a>).</td>
+	</tr>
+	<tr>
+	<td class="name" nowrap><a href="#validate_profile_entry">validate_profile_entry (entry)</a></td>
+	<td class="summary">Validates a single <code>$profile</code> entry string, as defined by
+ <code>homie5-device-profiles</code> (not part of the Homie 5 core spec): a packed
+ <code>name/major/minor</code> string, e.g.</td>
+	</tr>
+	<tr>
 	<td class="name" nowrap><a href="#validate_properties">validate_properties (props, node, device)</a></td>
 	<td class="summary">Validates a <code>properties</code> table, decorating each entry into a <code>Property</code> instance.</td>
 	</tr>
@@ -296,6 +307,94 @@
 
            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
         the (decorated) nodes table
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_profile"></a>
+    <strong>validate_profile (profile)</strong>
+    </dt>
+    <dd>
+    Validates a <code>profile</code> array (the <code>homie5-device-profiles</code> <code>$profile</code>
+ extension -- see <a href="../modules/homie5.validate.html#validate_profile_entry">validate_profile_entry</a>).
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">profile</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+         array of <code>name/major/minor</code> strings
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.6">table</a></span>
+        the (unchanged) profile array
+    </ol>
+     <h3>Or</h3>
+    <ol>
+        <li>
+           <span class="types"><span class="type">nil</span></span>
+
+
+</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        error message</li>
+    </ol>
+
+
+
+
+</dd>
+    <dt>
+    <a name = "validate_profile_entry"></a>
+    <strong>validate_profile_entry (entry)</strong>
+    </dt>
+    <dd>
+    Validates a single <code>$profile</code> entry string, as defined by
+ <code>homie5-device-profiles</code> (not part of the Homie 5 core spec): a packed
+ <code>name/major/minor</code> string, e.g.  <code>&quot;homie-sensor-temperature/1/3&quot;</code>. Only the
+ wire-format shape is checked here -- whether <code>name</code> is an actually-defined
+ capability/device profile is <code>homie5-device-profiles</code>' own concern, not
+ this library's.
+
+
+    <h3>Parameters:</h3>
+    <ul>
+        <li><span class="parameter">entry</span>
+            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+         the profile entry to validate
+        </li>
+    </ul>
+
+    <h3>Returns:</h3>
+    <ol>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        name</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        major</li>
+        <li>
+           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
+        minor</li>
     </ol>
      <h3>Or</h3>
     <ol>
