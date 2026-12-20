@@ -89,6 +89,9 @@ end
 -- @tparam[opt] number opts.version the MQTT protocol version to use (luamqtt's `mqtt.client`
 -- option); Homie itself always runs MQTT 3.1.1, so leave this unset in production code --
 -- it exists only as a test seam.
+-- @tparam[opt] string opts.logLevel starting value for the auto-added `homie-log/1/0`
+-- capability's `level` property (see `get_log_level`); defaults to `"info"` for a root
+-- device, `"parent"` for a child device (added via `add_child`).
 -- @treturn Device new device object.
 function Device.new(opts, empty)
   if empty ~= nil then error("do not call 'new' with colon-notation", 2) end
@@ -205,6 +208,51 @@ function Device:__init()
   -- only, never read back from the broker.
   self._alert_state = {}
 
+  -- `homie-log/1/0` capability (see homie5-device-profiles' `cap-log.md`):
+  -- every device gets a singleton `log` node with a settable/retained
+  -- `level` property controlling what `self.logger` actually publishes.
+  -- No opt-out, same precedent as `self.logger` itself above. Root devices
+  -- default to "info", child devices to "parent" (follow the nearest
+  -- ancestor's resolved level) -- both overridable via `opts.logLevel`. A
+  -- root device given `logLevel = "parent"` fails below, in
+  -- `validate_device`: `parent` is never in a root device's `format`, so
+  -- the (resolved) default fails the property's own enum validation.
+  self.nodes = self.nodes or {}
+  assert(self.nodes.log == nil,
+         "the 'log' node-id is reserved for the homie-log/1/0 capability")
+  local log_format = "debug,info,warn,error,fatal,off"
+  if parent_device then
+    log_format = log_format .. ",parent"
+  end
+  local log_level = self.logLevel
+  if log_level == nil then
+    log_level = parent_device and "parent" or "info"
+  end
+  self.logLevel = nil
+  self.nodes.log = {
+    name = "Logging",
+    profile = { "homie-log/1/0" },
+    properties = {
+      level = {
+        name = "Log level",
+        datatype = "enum",
+        format = log_format,
+        settable = true,
+        retained = true,
+        default = log_level,
+        execute = function(prop, value, remote)
+          -- always resync, even if the retained-publish below fails (eg.
+          -- while disconnected): `prop:update` already stores the new
+          -- value locally before attempting to publish, so the in-process
+          -- threshold must track it regardless of publish outcome.
+          local ok, err = prop:update(value)
+          prop.device:_apply_log_level()
+          return ok, err
+        end,
+      },
+    },
+  }
+
   -- Validate device and nodes; this also turns every nested property/node table
   -- into a `Property`/`Node` instance.
   assert(validate.validate_device(self))
@@ -282,6 +330,56 @@ function Device:__init()
     assert(type(declared_children) == "table", "expected 'children' to be a table")
     for id, opts in pairs(declared_children) do
       self:add_child(id, opts)
+    end
+  end
+
+  -- apply the resolved starting log level now, so `self.logger` is already
+  -- correctly thresholded even before `start()` runs `verify_initial_values`
+  -- (which re-applies it again once any broker-restored value is known).
+  self:_apply_log_level()
+end
+
+
+
+--- Returns this device's effective `homie-log/1/0` severity threshold,
+-- resolving a `level` of `"parent"` by walking up to the nearest ancestor
+-- with a concrete value. Never itself returns `"parent"`.
+-- @treturn string one of "debug", "info", "warn", "error", "fatal", "off"
+function Device:get_log_level()
+  local prop = self.nodes.log.properties.level
+  local value = prop:get()
+  if value == nil then
+    value = prop.default
+  end
+  if value == "parent" then
+    assert(self._parent_device,
+           "device '" .. self.id .. "' has logLevel 'parent' but no parent device")
+    return self._parent_device:get_log_level()
+  end
+  return value
+end
+
+
+
+-- (Re-)applies this device's resolved `homie-log/1/0` level to `self.logger`,
+-- then cascades into any direct child currently set to `"parent"` -- so an
+-- ancestor's level change propagates down immediately, without a child
+-- having to poll for it. A child not in `"parent"` mode is left alone: its
+-- effective level doesn't depend on this device. A `logger` passed in
+-- through `opts.logger` may not implement `setLevel` (eg. a minimal stub
+-- during development) -- skip applying to it rather than erroring.
+function Device:_apply_log_level()
+  if self.logger.setLevel then
+    self.logger:setLevel(self:get_log_level():upper())
+  end
+  for _, child in pairs(self.children) do
+    local child_prop = child.nodes.log.properties.level
+    local child_value = child_prop:get()
+    if child_value == nil then
+      child_value = child_prop.default
+    end
+    if child_value == "parent" then
+      child:_apply_log_level()
     end
   end
 end
