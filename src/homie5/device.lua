@@ -92,6 +92,10 @@ end
 -- @tparam[opt] string opts.logLevel starting value for the auto-added `homie-log/1/0`
 -- capability's `level` property (see `get_log_level`); defaults to `"info"` for a root
 -- device, `"parent"` for a child device (added via `add_child`).
+-- @tparam[opt] logger opts.system_logger logger every device log message is also
+-- unconditionally forwarded to, in addition to `$log` (see `homie5.logging`); resolved
+-- once, right here -- an explicit value is used as-is, omitted it's `logging.defaultLogger()`
+-- looked up now, not again later.
 -- @treturn Device new device object.
 function Device.new(opts, empty)
   if empty ~= nil then error("do not call 'new' with colon-notation", 2) end
@@ -107,10 +111,15 @@ end
 --- Initializer, called upon instantiation.
 function Device:__init()
   -- per-device logger; defaults to one that publishes to this device's own
-  -- `$log` topics (falling back to `logging.defaultLogger()` when it can't).
-  -- Pass `logger` in the options table to override, eg. with a console logger
-  -- during development.
-  self.logger = self.logger or require("homie5.logging").new { device = self }
+  -- `$log` topics AND unconditionally forwards every message to a system
+  -- logger too (see `homie5.logging`). Pass `logger` in the options table to
+  -- override, eg. with a plain console logger during development; pass
+  -- `system_logger` to pick a different forwarding target.
+  self.logger = self.logger or require("homie5.logging").new {
+    device = self,
+    system_logger = self.system_logger,
+  }
+  self.system_logger = nil
 
   -- device hierarchy: only ever set by `add_child`, never by a caller
   -- directly -- a child shares its parent's connection/dispatch instead of
