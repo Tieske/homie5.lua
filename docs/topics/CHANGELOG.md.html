@@ -104,6 +104,15 @@
 <p><a name="Version_history"></a></p>
 <h2>Version history</h2>
 
+<h3>Version 0.2.0, released 21-Dec-2026</h3>
+
+<ul>
+    <li>feat: every <code>Device</code> implements the <code>homie-log/1/0</code> capability by
+    default -- an auto-added <code>log</code> node with a settable/retained <code>level</code>
+    property controlling <code>device.logger</code>'s threshold on its <code>$log</code> side, no
+    opt-out. Every log call also unconditionally forwards to <code>logging.defaultLogger()</code>.</li>
+</ul>
+
 <h3>Version 0.1.0, released 19-Dec-2026</h3>
 
 <ul>

@@ -30,7 +30,7 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
-### Unreleased
+### Version 0.2.0, released 21-Dec-2026
 
 - feat: every `Device` implements the `homie-log/1/0` capability by
   default -- an auto-added `log` node with a settable/retained `level`
