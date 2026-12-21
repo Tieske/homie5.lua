@@ -203,7 +203,9 @@ describe("homie5.device", function()
       assert.is_table(description.nodes.sensor)
       assert.is_table(description.nodes.sensor.properties.temp)
       assert.same({}, description.children)
-      assert.same({}, description.extensions)
+      -- always present: the auto-added `log` node (homie-log/1/0) carries a
+      -- `$profile`, so the profile extension is always advertised.
+      assert.same({ "nl.thijsschreijer.profiles:1.0" }, description.extensions)
       assert.is_nil(description.root)
       assert.is_nil(description.parent)
     end))
