@@ -114,28 +114,42 @@ back to `default` for anything it didn't hear back.
   any device may receive.
 
 Every device gets its own [lualogging](https://lunarmodules.github.io/lualogging/)
-logger for free, as `device.logger` -- `log:warn(...)`-style calls on it end
-up on the device's own `$log` topics:
+-shaped logger for free, as `device.logger` -- `log:warn(...)`-style calls on
+it reach two destinations at once:
 
 ```lua
 device.logger:warn("running low on memory")
 ```
 
-`$log` is not retained, so a message sent while the device is disconnected
-is simply lost; `device.logger` falls back to `logging.defaultLogger()` in
-that case (looked up fresh each time, so pointing the global default
-elsewhere later is picked up automatically).
+* it is published to the device's own `$log` topics (not retained, so a
+  message sent while the device is disconnected is simply lost), and
+* it is unconditionally forwarded, prefixed with the device id, to
+  `logging.defaultLogger()`, resolved once, at device construction (not
+  re-looked-up later, mirroring the convention `luamqttt` itself already
+  uses for its own internal logging: configure your logger before creating
+  anything).
+
+Each destination is gated independently, by its own level: `$log` by this
+device's `homie-log/1/0` threshold below, the default logger by whatever
+level it already has. Neither is synced to the other, so a device's own
+level can be more -- or less -- verbose than what the default logger is
+currently configured to show, without either side leaking into the other's
+visibility.
 
 Pass `logger` in `Device.new{...}` to use a different logger instead -- e.g.
 a plain console logger during development, so nothing is published to `$log`
-at all. See `homie5.logging` for building one by hand (e.g. to pick a
-different `backup_logger`), and for internal library diagnostics: every
-`Device` logs its own lifecycle at `debug` level through `device.logger`.
+at all. The default logger must not itself be another device's `.logger`,
+or every one of its messages would recurse into it forever -- constructing
+a device checks for this and raises an error rather than risk it. See
+`homie5.logging` for building a logger by hand, and for internal library
+diagnostics: every `Device` logs its own lifecycle at `debug` level through
+`device.logger`.
 
 Every device also auto-implements the
 [`homie-log/1/0`](https://github.com/Tieske/homie5-device-profiles/blob/main/docs/cap-log.md)
 capability -- a singleton `log` node with a settable, retained `level`
-property that is the controller-facing severity threshold for `device.logger`.
+property that is the severity threshold for `device.logger`'s `$log` side
+(the controller-facing one; the default logger's own level is unaffected).
 There's no opt-out, the same as `device.logger` itself above. A root device
 defaults to `"info"`; a child device defaults to `"parent"`, following its
 nearest ancestor's resolved level (recursively). Override either default with
@@ -152,7 +166,8 @@ device:get_log_level() --> the resolved, concrete level: never "parent"
 
 Setting `level` -- locally through `device.nodes.log.properties.level`, or
 remotely by a controller -- takes effect immediately: it re-thresholds
-`device.logger` and cascades into any direct child still left on `"parent"`,
+`device.logger`'s `$log` side and cascades into any direct child still left
+on `"parent"`,
 so an ancestor's level change propagates down without polling. `off` fully
 suppresses `$log` publishing for that device (mapped to LuaLogging's own
 `OFF` level); `parent` is only offered as a value on a child device, and only

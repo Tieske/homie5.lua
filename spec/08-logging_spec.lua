@@ -5,9 +5,10 @@ local homie5_appender = require "homie5.logging"
 describe("homie5.logging", function()
 
 
-  local function fake_device(log_ok)
+  local function fake_device(log_ok, id)
     local calls = {}
     return {
+      id = id or "thermostat",
       calls = calls,
       log = function(self, level, message)
         calls[#calls + 1] = { level = level, message = message }
@@ -27,6 +28,15 @@ describe("homie5.logging", function()
   end
 
 
+  -- sets `logging.defaultLogger()` to `logger`; call the returned function
+  -- to put it back.
+  local function stub_default_logger(logger)
+    local original = logging.defaultLogger()
+    logging.defaultLogger(logger)
+    return function() logging.defaultLogger(original) end
+  end
+
+
   it("requires a device", function()
     assert.has_error(function() homie5_appender.new{} end)
   end)
@@ -42,59 +52,121 @@ describe("homie5.logging", function()
   end)
 
 
-  it("does not fall back to backup_logger when the device publishes successfully", function()
+  it("always forwards to the default logger, regardless of $log publish outcome", function()
     local device = fake_device(true)
-    local backup, backup_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, backup_logger = backup }
+    local sys, sys_calls = spy_logger()
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device }
+    restore()
 
     log:info("all good")
 
-    assert.same({}, backup_calls)
+    assert.same({ { level = "INFO", message = "[thermostat] all good" } }, sys_calls)
   end)
 
 
-  it("falls back to backup_logger when the device can't publish", function()
+  it("still forwards to the default logger when $log publish fails", function()
     local device = fake_device(false)
-    local backup, backup_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, backup_logger = backup }
+    local sys, sys_calls = spy_logger()
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device }
+    restore()
 
     log:error("oops")
 
     assert.same({ { level = "error", message = "oops" } }, device.calls)
-    assert.same({ { level = "ERROR", message = "oops" } }, backup_calls)
+    assert.same({ { level = "ERROR", message = "[thermostat] oops" } }, sys_calls)
   end)
 
 
-  it("defaults backup_logger to logging.defaultLogger(), looked up dynamically", function()
-    local original = logging.defaultLogger()
+  it("resolves the default logger once, at construction, not again per message", function()
     local device = fake_device(false)
+    local first, first_calls = spy_logger()
+    local restore = stub_default_logger(first)
+    local log = homie5_appender.new{ device = device }
+    restore()
+
+    local later, later_calls = spy_logger()
+    restore = stub_default_logger(later)
+    log:fatal("broker gone")
+    restore()
+
+    assert.same({ { level = "FATAL", message = "[thermostat] broker gone" } }, first_calls)
+    assert.same({}, later_calls)
+  end)
+
+
+  it("exposes getPrint, duck-typing as a regular lualogging logger", function()
+    local device = fake_device(true)
     local log = homie5_appender.new{ device = device }
 
-    -- changing the default *after* `new` is called must still be picked up;
-    -- the lookup is not a one-time snapshot taken at `new` time.
-    local backup, backup_calls = spy_logger()
-    logging.defaultLogger(backup)
+    local info_print = log:getPrint("INFO")
+    info_print("hello", "world")
 
-    log:fatal("broker gone")
-
-    logging.defaultLogger(original)
-
-    assert.same({ { level = "FATAL", message = "broker gone" } }, backup_calls)
+    assert.same({ { level = "info", message = "hello world" } }, device.calls)
   end)
 
 
-  it("does not re-resolve an explicitly given backup_logger", function()
-    local device = fake_device(false)
-    local explicit, explicit_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, backup_logger = explicit }
+  it("rejects when the default logger is itself a homie5 device logger", function()
+    local other_device = fake_device(true, "other")
+    local other_log = homie5_appender.new{ device = other_device }
+    local restore = stub_default_logger(other_log)
 
-    local other, other_calls = spy_logger()
-    logging.defaultLogger(other)
+    local ok = pcall(homie5_appender.new, { device = fake_device(true) })
 
-    log:fatal("broker gone")
+    restore()
+    assert.is_false(ok)
+  end)
 
-    assert.same({ { level = "FATAL", message = "broker gone" } }, explicit_calls)
-    assert.same({}, other_calls)
+
+  it("setLevel only re-thresholds $log, never the default logger's own level", function()
+    local device = fake_device(true)
+    local sys, sys_calls = spy_logger()
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device }
+    restore()
+
+    log:setLevel("ERROR")
+    log:debug("quiet on $log, loud on the system logger")
+
+    assert.same({}, device.calls)
+    assert.same(
+      { { level = "DEBUG", message = "[thermostat] quiet on $log, loud on the system logger" } },
+      sys_calls)
+  end)
+
+
+  it("gates independently -- device more verbose than the default logger", function()
+    local device = fake_device(true)
+    local sys, sys_calls = spy_logger()
+    sys:setLevel("ERROR")
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device, logLevel = "DEBUG" }
+    restore()
+
+    log:debug("visible on $log, not on the system logger")
+
+    assert.same({ { level = "debug", message = "visible on $log, not on the system logger" } },
+                device.calls)
+    assert.same({}, sys_calls)
+  end)
+
+
+  it("gates independently -- the default logger more verbose than device", function()
+    local device = fake_device(true)
+    local sys, sys_calls = spy_logger()
+    sys:setLevel("DEBUG")
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device, logLevel = "INFO" }
+    restore()
+
+    log:debug("blocked on $log, reaches system")
+
+    assert.same({}, device.calls)
+    assert.same(
+      { { level = "DEBUG", message = "[thermostat] blocked on $log, reaches system" } },
+      sys_calls
+    )
   end)
 
 end)

@@ -107,10 +107,13 @@ end
 --- Initializer, called upon instantiation.
 function Device:__init()
   -- per-device logger; defaults to one that publishes to this device's own
-  -- `$log` topics (falling back to `logging.defaultLogger()` when it can't).
-  -- Pass `logger` in the options table to override, eg. with a console logger
-  -- during development.
-  self.logger = self.logger or require("homie5.logging").new { device = self }
+  -- `$log` topics AND unconditionally forwards every message to
+  -- `logging.defaultLogger()` too (see `homie5.logging`). Pass `logger` in
+  -- the options table to override, eg. with a plain console logger during
+  -- development.
+  self.logger = self.logger or require("homie5.logging").new {
+    device = self,
+  }
 
   -- device hierarchy: only ever set by `add_child`, never by a caller
   -- directly -- a child shares its parent's connection/dispatch instead of
