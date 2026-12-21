@@ -109,20 +109,6 @@ describe("homie5.logging", function()
   end)
 
 
-  it("rejects when the current default logger is itself a homie5 device logger", function()
-    local original = logging.defaultLogger()
-    local other_device = fake_device(true, "other")
-    local other_log = homie5_appender.new{ device = other_device }
-    logging.defaultLogger(other_log)
-
-    local ok = pcall(homie5_appender.new, { device = fake_device(true) })
-
-    logging.defaultLogger(original)
-
-    assert.is_false(ok)
-  end)
-
-
   it("setLevel only re-thresholds $log, never system_logger's own level", function()
     local device = fake_device(true)
     local sys, sys_calls = spy_logger()

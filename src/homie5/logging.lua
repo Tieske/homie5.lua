@@ -103,17 +103,6 @@ function M.new(params)
     self.level_order = device_logger.level_order
   end
 
-  -- mirrors lualogging's own `getPrint`; also doubles as the signal
-  -- `logging.defaultLogger()` checks for to confirm it was handed a real
-  -- logger object (see lualogging's `logging.defaultLogger`).
-  function wrapper:getPrint(level)
-    return function(...)
-      local args = { n = select("#", ...), ... }
-      for i = 1, args.n do args[i] = tostring(args[i]) end
-      self:log(level, table.concat(args, " ", 1, args.n))
-    end
-  end
-
   return wrapper
 end
 
