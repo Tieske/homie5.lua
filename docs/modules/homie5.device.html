@@ -108,12 +108,6 @@
 	<td class="summary">Returns the JSON structure describing the device, for <code>$description</code>.</td>
 	</tr>
 	<tr>
-	<td class="name" nowrap><a href="#Device:get_log_level">Device:get_log_level ()</a></td>
-	<td class="summary">Returns this device's effective <code>homie-log/1/0</code> severity threshold,
- resolving a <code>level</code> of <code>&quot;parent&quot;</code> by walking up to the nearest ancestor
- with a concrete value.</td>
-	</tr>
-	<tr>
 	<td class="name" nowrap><a href="#Device:get_state">Device:get_state ()</a></td>
 	<td class="summary">Returns the device's current <code>$state</code> (one of <code>Device.states</code>), or <code>nil</code> if it
  has never connected yet.</td>
@@ -193,13 +187,6 @@
          the MQTT protocol version to use (luamqtt's <code>mqtt.client</code>
  option); Homie itself always runs MQTT 3.1.1, so leave this unset in production code --
  it exists only as a test seam.
-         (<em>optional</em>)
-        </li>
-        <li><span class="parameter">logLevel</span>
-            <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
-         starting value for the auto-added <code>homie-log/1/0</code>
- capability's <code>level</code> property (see <a href="../modules/homie5.device.html#Device:get_log_level">get_log_level</a>); defaults to <code>&quot;info&quot;</code> for a root
- device, <code>&quot;parent&quot;</code> for a child device (added via <a href="../modules/homie5.device.html#Device:add_child">add_child</a>).
          (<em>optional</em>)
         </li>
         </li></ul>
@@ -409,28 +396,6 @@
 
 
 
-    </ol>
-
-
-
-
-</dd>
-    <dt>
-    <a name = "Device:get_log_level"></a>
-    <strong>Device:get_log_level ()</strong>
-    </dt>
-    <dd>
-    Returns this device's effective <code>homie-log/1/0</code> severity threshold,
- resolving a <code>level</code> of <code>&quot;parent&quot;</code> by walking up to the nearest ancestor
- with a concrete value.  Never itself returns <code>&quot;parent&quot;</code>.
-
-
-
-    <h3>Returns:</h3>
-    <ol>
-
-           <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
-        one of "debug", "info", "warn", "error", "fatal", "off"
     </ol>
 
 

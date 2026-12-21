@@ -221,34 +221,6 @@ at all. See <a href="../modules/homie5.logging.html#">homie5.logging</a> for bui
 different <code>backup_logger</code>), and for internal library diagnostics: every
 <code>Device</code> logs its own lifecycle at <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a> level through <code>device.logger</code>.</p>
 
-<p>Every device also auto-implements the
-<a href="https://github.com/Tieske/homie5-device-profiles/blob/main/docs/cap-log.md"><code>homie-log/1/0</code></a>
-capability -- a singleton <code>log</code> node with a settable, retained <code>level</code>
-property that is the controller-facing severity threshold for <code>device.logger</code>.
-There's no opt-out, the same as <code>device.logger</code> itself above. A root device
-defaults to <code>&quot;info&quot;</code>; a child device defaults to <code>&quot;parent&quot;</code>, following its
-nearest ancestor's resolved level (recursively). Override either default with
-<code>logLevel</code> in <code>Device.new{...}</code>:</p>
-
-
-<pre>
-<span class="keyword">local</span> device = Device.<span class="function-name">new</span> {
-  ...
-  logLevel = <span class="string">"debug"</span>, <span class="comment">-- overrides the "info"/"parent" default
-</span>}
-
-device:<span class="function-name">get_log_level</span>() <span class="comment">--&gt; the resolved, concrete level: never "parent"</span>
-</pre>
-
-
-<p>Setting <code>level</code> -- locally through <code>device.nodes.log.properties.level</code>, or
-remotely by a controller -- takes effect immediately: it re-thresholds
-<code>device.logger</code> and cascades into any direct child still left on <code>&quot;parent&quot;</code>,
-so an ancestor's level change propagates down without polling. <code>off</code> fully
-suppresses <code>$log</code> publishing for that device (mapped to LuaLogging's own
-<code>OFF</code> level); <code>parent</code> is only offered as a value on a child device, and only
-when its parent also implements <code>homie-log/1/0</code>.</p>
-
 <p><a name="1_6_Device_hierarchy"></a></p>
 <h2>1.6 Device hierarchy</h2>
 
