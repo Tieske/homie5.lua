@@ -35,16 +35,7 @@ The scope of what is covered by the version number excludes:
 - feat: every `Device` implements the `homie-log/1/0` capability by
   default -- an auto-added `log` node with a settable/retained `level`
   property controlling `device.logger`'s threshold on its `$log` side, no
-  opt-out. Root devices default to `"info"`, child devices to `"parent"`
-  (follow the resolved level of the nearest ancestor), both overridable via
-  the new `logLevel` option on `Device.new`. Every log call also
-  unconditionally forwards to `logging.defaultLogger()`, resolved once at
-  device construction and prefixed with the device id, gated independently
-  by its own level. Constructing a device whose resolved default logger is
-  itself a homie5 device logger raises an error, since forwarding to it
-  would recurse forever. `device.logger` duck-types as a regular
-  lualogging logger (it has `getPrint` too), so it can itself be passed to
-  `logging.defaultLogger()`.
+  opt-out. Every log call also unconditionally forwards to `logging.defaultLogger()`.
 
 ### Version 0.1.0, released 19-Dec-2026
 
