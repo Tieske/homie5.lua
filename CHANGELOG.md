@@ -38,7 +38,6 @@ The scope of what is covered by the version number excludes:
   devices default to `"info"`, child devices to `"parent"` (follow the
   resolved level of the nearest ancestor), both overridable via the new
   `logLevel` option on `Device.new`. (#16)
-- docs: cover the `homie-log/1/0` capability in the introduction topic. (#17)
 
 ### Version 0.1.0, released 19-Dec-2026
 
