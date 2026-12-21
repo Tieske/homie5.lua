@@ -109,6 +109,25 @@ describe("homie5.logging", function()
   end)
 
 
+  it("rejects when the current default logger is itself a homie5 device logger", function()
+    -- lualogging's own `defaultLogger()` setter requires a `getPrint` method
+    -- to accept a new value, which our wrapper doesn't have -- so this
+    -- scenario can't be set up through that setter. Stub the getter itself
+    -- instead, bypassing that unrelated check to still exercise our own
+    -- invariant.
+    local original_fn = logging.defaultLogger
+    local other_device = fake_device(true, "other")
+    local other_log = homie5_appender.new{ device = other_device }
+    logging.defaultLogger = function() return other_log end
+
+    local ok = pcall(homie5_appender.new, { device = fake_device(true) })
+
+    logging.defaultLogger = original_fn
+
+    assert.is_false(ok)
+  end)
+
+
   it("setLevel only re-thresholds $log, never system_logger's own level", function()
     local device = fake_device(true)
     local sys, sys_calls = spy_logger()
