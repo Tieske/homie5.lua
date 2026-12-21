@@ -1,15 +1,15 @@
---- Lualogging logger that fans out to a Homie device's `$log` topics and a
--- system logger.
+--- Lualogging logger that fans out to a Homie device's `$log` topics and
+-- the process-wide default logger.
 -- Every message reaches both: it is published through `homie5.device:log`
 -- (the device's own `$log` topics -- not retained, not queued by the
 -- broker, so a message sent while disconnected is simply lost), and it is
--- unconditionally forwarded to `system_logger` too, prefixed with the
--- device id. Each side is gated independently, by its own, already correct
--- level -- there is no shared/synced threshold between them.
+-- unconditionally forwarded to `logging.defaultLogger()` too, prefixed with
+-- the device id. Each side is gated independently, by its own, already
+-- correct level -- there is no shared/synced threshold between them.
 --
 -- Every `Device` already gets one of these for free, as `device.logger`
 -- (see `homie5.device:__init`) -- this module is for building one by hand,
--- eg. to pass a different `system_logger`, or for use outside a `Device`.
+-- eg. for use outside a `Device`.
 -- @usage
 -- local Device = require "homie5.device"
 --
@@ -47,16 +47,10 @@ local M = setmetatable({}, {
 
 
 --- Creates a new logger that publishes to a device's `$log/[level]` topics
--- and unconditionally forwards every message to a system logger too.
+-- and unconditionally forwards every message to the process-wide default
+-- logger too.
 -- @tparam table params
 -- @tparam homie5.device params.device the device to log to
--- @tparam[opt] logger params.system_logger logger every message is also
--- unconditionally forwarded to (prefixed with the device id), independently
--- of whatever `$log` publishing does -- not just a fallback for when it
--- fails. Resolved once, right here, not re-looked-up later: an explicit
--- `system_logger` is used as-is; omitted, `logging.defaultLogger()` is
--- looked up now. Must not itself be a homie5 device logger -- that would
--- recurse forever once that other device also forwards to it.
 -- @tparam[opt] string params.logLevel starting log level for the `$log`
 -- side, see `logging.new`
 -- @treturn logger a lualogging-shaped logger object
@@ -65,14 +59,16 @@ function M.new(params)
   local device = assert(params.device, "params.device is required")
   local startLevel = params.logLevel or logging.defaultLevel()
 
-  local system_logger = params.system_logger or logging.defaultLogger()
+  -- resolved once, right here, not re-looked-up per message: mirrors
+  -- `luamqttt`'s own frozen-capture convention, so the whole stack shares
+  -- one `logging.defaultLogger()` as its single system-wide sink.
+  local system_logger = logging.defaultLogger()
   assert(not system_logger._homie5_device_logger,
-         "params.system_logger (or the current logging.defaultLogger()) is "..
-         "a homie5 device logger itself -- forwarding to it would recurse forever")
+         "the current logging.defaultLogger() is a homie5 device logger "..
+         "itself -- forwarding to it would recurse forever")
 
-  -- the `$log` side: unchanged responsibility, gated by its own level
-  -- (driven by the `homie-log/1/0` capability's `level` property, via
-  -- `setLevel` below).
+  -- the `$log` side, gated by its own level (driven by the `homie-log/1/0`
+  -- capability's `level` property, via `setLevel` below).
   local device_logger = logging.new(function(self, level, message)
     return device:log(LEVEL_NAMES[level], message)
   end, startLevel)

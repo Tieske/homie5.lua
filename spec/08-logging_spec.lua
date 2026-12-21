@@ -28,6 +28,16 @@ describe("homie5.logging", function()
   end
 
 
+  -- lualogging's own `defaultLogger()` setter requires a `getPrint` method
+  -- to accept a new value, which our wrapper doesn't have -- so tests stub
+  -- the getter function directly instead, bypassing that unrelated check.
+  local function stub_default_logger(logger)
+    local original = logging.defaultLogger
+    logging.defaultLogger = function() return logger end
+    return function() logging.defaultLogger = original end
+  end
+
+
   it("requires a device", function()
     assert.has_error(function() homie5_appender.new{} end)
   end)
@@ -43,10 +53,12 @@ describe("homie5.logging", function()
   end)
 
 
-  it("always forwards to system_logger, regardless of whether $log publish succeeds", function()
+  it("always forwards to the default logger, regardless of $log publish outcome", function()
     local device = fake_device(true)
     local sys, sys_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, system_logger = sys }
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device }
+    restore()
 
     log:info("all good")
 
@@ -54,10 +66,12 @@ describe("homie5.logging", function()
   end)
 
 
-  it("still forwards to system_logger when $log publish fails", function()
+  it("still forwards to the default logger when $log publish fails", function()
     local device = fake_device(false)
     local sys, sys_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, system_logger = sys }
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device }
+    restore()
 
     log:error("oops")
 
@@ -66,72 +80,41 @@ describe("homie5.logging", function()
   end)
 
 
-  it("resolves system_logger once, at construction, not again per message", function()
-    local original = logging.defaultLogger()
+  it("resolves the default logger once, at construction, not again per message", function()
     local device = fake_device(false)
+    local first, first_calls = spy_logger()
+    local restore = stub_default_logger(first)
     local log = homie5_appender.new{ device = device }
+    restore()
 
-    -- changing the default *after* `new` is called must NOT be picked up;
-    -- unlike the old `backup_logger`, this is a one-time, frozen lookup.
     local later, later_calls = spy_logger()
-    logging.defaultLogger(later)
-
+    restore = stub_default_logger(later)
     log:fatal("broker gone")
+    restore()
 
-    logging.defaultLogger(original)
-
+    assert.same({ { level = "FATAL", message = "[thermostat] broker gone" } }, first_calls)
     assert.same({}, later_calls)
   end)
 
 
-  it("does not re-resolve an explicitly given system_logger", function()
-    local device = fake_device(false)
-    local explicit, explicit_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, system_logger = explicit }
-
-    local other, other_calls = spy_logger()
-    logging.defaultLogger(other)
-
-    log:fatal("broker gone")
-
-    assert.same({ { level = "FATAL", message = "[thermostat] broker gone" } }, explicit_calls)
-    assert.same({}, other_calls)
-  end)
-
-
-  it("rejects a system_logger that is itself a homie5 device logger", function()
+  it("rejects when the default logger is itself a homie5 device logger", function()
     local other_device = fake_device(true, "other")
     local other_log = homie5_appender.new{ device = other_device }
-
-    assert.has_error(function()
-      homie5_appender.new{ device = fake_device(true), system_logger = other_log }
-    end)
-  end)
-
-
-  it("rejects when the current default logger is itself a homie5 device logger", function()
-    -- lualogging's own `defaultLogger()` setter requires a `getPrint` method
-    -- to accept a new value, which our wrapper doesn't have -- so this
-    -- scenario can't be set up through that setter. Stub the getter itself
-    -- instead, bypassing that unrelated check to still exercise our own
-    -- invariant.
-    local original_fn = logging.defaultLogger
-    local other_device = fake_device(true, "other")
-    local other_log = homie5_appender.new{ device = other_device }
-    logging.defaultLogger = function() return other_log end
+    local restore = stub_default_logger(other_log)
 
     local ok = pcall(homie5_appender.new, { device = fake_device(true) })
 
-    logging.defaultLogger = original_fn
-
+    restore()
     assert.is_false(ok)
   end)
 
 
-  it("setLevel only re-thresholds $log, never system_logger's own level", function()
+  it("setLevel only re-thresholds $log, never the default logger's own level", function()
     local device = fake_device(true)
     local sys, sys_calls = spy_logger()
-    local log = homie5_appender.new{ device = device, system_logger = sys }
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device }
+    restore()
 
     log:setLevel("ERROR")
     log:debug("quiet on $log, loud on the system logger")
@@ -143,11 +126,13 @@ describe("homie5.logging", function()
   end)
 
 
-  it("gates independently -- device more verbose than system_logger", function()
+  it("gates independently -- device more verbose than the default logger", function()
     local device = fake_device(true)
     local sys, sys_calls = spy_logger()
     sys:setLevel("ERROR")
-    local log = homie5_appender.new{ device = device, system_logger = sys, logLevel = "DEBUG" }
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device, logLevel = "DEBUG" }
+    restore()
 
     log:debug("visible on $log, not on the system logger")
 
@@ -157,11 +142,13 @@ describe("homie5.logging", function()
   end)
 
 
-  it("gates independently -- system_logger more verbose than device", function()
+  it("gates independently -- the default logger more verbose than device", function()
     local device = fake_device(true)
     local sys, sys_calls = spy_logger()
     sys:setLevel("DEBUG")
-    local log = homie5_appender.new{ device = device, system_logger = sys, logLevel = "INFO" }
+    local restore = stub_default_logger(sys)
+    local log = homie5_appender.new{ device = device, logLevel = "INFO" }
+    restore()
 
     log:debug("blocked on $log, reaches system")
 
