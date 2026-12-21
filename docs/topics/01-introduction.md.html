@@ -201,8 +201,8 @@ alerts = { <span class="string">"battery-low"</span>, <span class="string">"wifi
   any device may receive.</p>
 
 <p>Every device gets its own <a href="https://lunarmodules.github.io/lualogging/">lualogging</a>
-logger for free, as <code>device.logger</code> -- <code>log:warn(...)</code>-style calls on it end
-up on the device's own <code>$log</code> topics:</p>
+-shaped logger for free, as <code>device.logger</code> -- <code>log:warn(...)</code>-style calls on
+it reach two destinations at once:</p>
 
 
 <pre>
@@ -210,16 +210,61 @@ device.logger:<span class="global">warn</span>(<span class="string">"running low
 </pre>
 
 
-<p><code>$log</code> is not retained, so a message sent while the device is disconnected
-is simply lost; <code>device.logger</code> falls back to <code>logging.defaultLogger()</code> in
-that case (looked up fresh each time, so pointing the global default
-elsewhere later is picked up automatically).</p>
+<ul>
+    <li>it is published to the device's own <code>$log</code> topics (not retained, so a
+    message sent while the device is disconnected is simply lost), and</li>
+    <li>it is unconditionally forwarded, prefixed with the device id, to
+    <code>logging.defaultLogger()</code>, resolved once, at device construction (not
+    re-looked-up later, mirroring the convention <code>luamqttt</code> itself already
+    uses for its own internal logging: configure your logger before creating
+    anything).</li>
+</ul>
+
+<p>Each destination is gated independently, by its own level: <code>$log</code> by this
+device's <code>homie-log/1/0</code> threshold below, the default logger by whatever
+level it already has. Neither is synced to the other, so a device's own
+level can be more -- or less -- verbose than what the default logger is
+currently configured to show, without either side leaking into the other's
+visibility.</p>
 
 <p>Pass <code>logger</code> in <code>Device.new{...}</code> to use a different logger instead -- e.g.
 a plain console logger during development, so nothing is published to <code>$log</code>
-at all. See <a href="../modules/homie5.logging.html#">homie5.logging</a> for building one by hand (e.g. to pick a
-different <code>backup_logger</code>), and for internal library diagnostics: every
-<code>Device</code> logs its own lifecycle at <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a> level through <code>device.logger</code>.</p>
+at all. The default logger must not itself be another device's <code>.logger</code>,
+or every one of its messages would recurse into it forever -- constructing
+a device checks for this and raises an error rather than risk it. See
+<a href="../modules/homie5.logging.html#">homie5.logging</a> for building a logger by hand, and for internal library
+diagnostics: every <code>Device</code> logs its own lifecycle at <a href="https://www.lua.org/manual/5.4/manual.html#6.10">debug</a> level through
+<code>device.logger</code>.</p>
+
+<p>Every device also auto-implements the
+<a href="https://github.com/Tieske/homie5-device-profiles/blob/main/docs/cap-log.md"><code>homie-log/1/0</code></a>
+capability -- a singleton <code>log</code> node with a settable, retained <code>level</code>
+property that is the severity threshold for <code>device.logger</code>'s <code>$log</code> side
+(the controller-facing one; the default logger's own level is unaffected).
+There's no opt-out, the same as <code>device.logger</code> itself above. A root device
+defaults to <code>&quot;info&quot;</code>; a child device defaults to <code>&quot;parent&quot;</code>, following its
+nearest ancestor's resolved level (recursively). Override either default with
+<code>logLevel</code> in <code>Device.new{...}</code>:</p>
+
+
+<pre>
+<span class="keyword">local</span> device = Device.<span class="function-name">new</span> {
+  ...
+  logLevel = <span class="string">"debug"</span>, <span class="comment">-- overrides the "info"/"parent" default
+</span>}
+
+device:<span class="function-name">get_log_level</span>() <span class="comment">--&gt; the resolved, concrete level: never "parent"</span>
+</pre>
+
+
+<p>Setting <code>level</code> -- locally through <code>device.nodes.log.properties.level</code>, or
+remotely by a controller -- takes effect immediately: it re-thresholds
+<code>device.logger</code>'s <code>$log</code> side and cascades into any direct child still left
+on <code>&quot;parent&quot;</code>,
+so an ancestor's level change propagates down without polling. <code>off</code> fully
+suppresses <code>$log</code> publishing for that device (mapped to LuaLogging's own
+<code>OFF</code> level); <code>parent</code> is only offered as a value on a child device, and only
+when its parent also implements <code>homie-log/1/0</code>.</p>
 
 <p><a name="1_6_Device_hierarchy"></a></p>
 <h2>1.6 Device hierarchy</h2>

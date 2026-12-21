@@ -65,15 +65,20 @@
 <div id="content">
 
 <h1>Module <code>homie5.logging</code></h1>
-<p>Lualogging appender that forwards to a Homie device's <code>$log</code> topics.</p>
-<p> Publishes each log message through <a href="../modules/homie5.device.html#Device:log">homie5.device:log</a>. The device's
- <code>$log</code> topics are not retained and not queued by the broker, so while
- the device is disconnected a message would simply be lost; this appender
- falls back to another logger in that case instead -- see <code>M.new</code>.</p>
+<p>Lualogging logger that fans out to a Homie device's <code>$log</code> topics and
+ the process-wide default logger.</p>
+<p> Every message reaches both: it is published through <a href="../modules/homie5.device.html#Device:log">homie5.device:log</a>
+ (the device's own <code>$log</code> topics -- not retained, not queued by the
+ broker, so a message sent while disconnected is simply lost), and it is
+ unconditionally forwarded to <code>logging.defaultLogger()</code> too, prefixed with
+ the device id. Each side is gated independently, by its own, already
+ correct level -- there is no shared/synced threshold between them.</p>
 
 <p> Every <code>Device</code> already gets one of these for free, as <code>device.logger</code>
  (see <a href="../modules/homie5.device.html#Device:__init">homie5.device:__init</a>) -- this module is for building one by hand,
- eg. to pass a different <code>backup_logger</code>, or for use outside a <code>Device</code>.</p>
+ eg. for use outside a <code>Device</code>. The returned wrapper duck-types as a
+ regular lualogging logger (it has <code>getPrint</code> too), so it works anywhere
+ one is expected.</p>
     <h3>Usage:</h3>
     <ul>
         <pre class="example">local Device = require &quot;homie5.device&quot;
@@ -81,9 +86,8 @@
 local device = Device.new { id = &quot;thermostat&quot;, uri = &quot;localhost:1883&quot;, ... }
 device:start()
 
--- publishes to the device&apos;s own $log/[level] topics, falling back to
--- `logging.defaultLogger()` (console, by default) whenever it can&apos;t
--- (e.g. it&apos;s disconnected)
+-- publishes to the device&apos;s own $log/[level] topics, AND forwards to
+-- `logging.defaultLogger()` (console, by default)
 device.logger:warn(&quot;running low on memory&quot;)
 </pre>
     </ul>
@@ -93,7 +97,9 @@ device.logger:warn(&quot;running low on memory&quot;)
 <table class="function_list">
 	<tr>
 	<td class="name" nowrap><a href="#new">new (params)</a></td>
-	<td class="summary">Creates a new logger that publishes to a device's <code>$log/[level]</code> topics.</td>
+	<td class="summary">Creates a new logger that publishes to a device's <code>$log/[level]</code> topics
+ and unconditionally forwards every message to the process-wide default
+ logger too.</td>
 	</tr>
 </table>
 
@@ -109,10 +115,9 @@ device.logger:warn(&quot;running low on memory&quot;)
     <strong>new (params)</strong>
     </dt>
     <dd>
-    Creates a new logger that publishes to a device's <code>$log/[level]</code> topics.
- If the device can't publish (eg. it isn't connected), the message is
- handed to <code>backup_logger</code> instead -- it is not buffered or replayed once
- the device reconnects.
+    Creates a new logger that publishes to a device's <code>$log/[level]</code> topics
+ and unconditionally forwards every message to the process-wide default
+ logger too.
 
 
     <h3>Parameters:</h3>
@@ -125,18 +130,10 @@ device.logger:warn(&quot;running low on memory&quot;)
             <span class="types"><span class="type">homie5.device</span></span>
          the device to log to
         </li>
-        <li><span class="parameter">backup_logger</span>
-            <span class="types"><span class="type">logger</span></span>
-         logger to fall back to when the
- device can't publish. When omitted, every fallback looks up
- <code>logging.defaultLogger()</code> again at that moment, so pointing the global
- default elsewhere later is picked up automatically; an explicit
- <code>backup_logger</code> is used as-is and does not change afterwards.
-         (<em>optional</em>)
-        </li>
         <li><span class="parameter">logLevel</span>
             <span class="types"><a class="type" href="https://www.lua.org/manual/5.4/manual.html#6.4">string</a></span>
-         starting log level, see <a href="../modules/homie5.logging.html#new">logging.new</a>
+         starting log level for the <code>$log</code>
+ side, see <a href="../modules/homie5.logging.html#new">logging.new</a>
          (<em>optional</em>)
         </li>
         </li></ul>
@@ -146,7 +143,7 @@ device.logger:warn(&quot;running low on memory&quot;)
     <ol>
 
            <span class="types"><span class="type">logger</span></span>
-        a lualogging logger object
+        a lualogging-shaped logger object
     </ol>
 
 
