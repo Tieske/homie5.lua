@@ -132,6 +132,32 @@ at all. See `homie5.logging` for building one by hand (e.g. to pick a
 different `backup_logger`), and for internal library diagnostics: every
 `Device` logs its own lifecycle at `debug` level through `device.logger`.
 
+Every device also auto-implements the
+[`homie-log/1/0`](https://github.com/Tieske/homie5-device-profiles/blob/main/docs/cap-log.md)
+capability -- a singleton `log` node with a settable, retained `level`
+property that is the controller-facing severity threshold for `device.logger`.
+There's no opt-out, the same as `device.logger` itself above. A root device
+defaults to `"info"`; a child device defaults to `"parent"`, following its
+nearest ancestor's resolved level (recursively). Override either default with
+`logLevel` in `Device.new{...}`:
+
+```lua
+local device = Device.new {
+  ...
+  logLevel = "debug", -- overrides the "info"/"parent" default
+}
+
+device:get_log_level() --> the resolved, concrete level: never "parent"
+```
+
+Setting `level` -- locally through `device.nodes.log.properties.level`, or
+remotely by a controller -- takes effect immediately: it re-thresholds
+`device.logger` and cascades into any direct child still left on `"parent"`,
+so an ancestor's level change propagates down without polling. `off` fully
+suppresses `$log` publishing for that device (mapped to LuaLogging's own
+`OFF` level); `parent` is only offered as a value on a child device, and only
+when its parent also implements `homie-log/1/0`.
+
 ## 1.6 Device hierarchy
 
 A device can have child devices of its own -- each a full sibling device

@@ -30,6 +30,15 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
+### Unreleased
+
+- feat: every `Device` now implements the `homie-log/1/0` capability by
+  default -- an auto-added `log` node with a settable/retained `level`
+  property controlling `device.logger`'s threshold, no opt-out. Root
+  devices default to `"info"`, child devices to `"parent"` (follow the
+  resolved level of the nearest ancestor), both overridable via the new
+  `logLevel` option on `Device.new`. (#16)
+
 ### Version 0.1.0, released 19-Dec-2026
 
 - initial release

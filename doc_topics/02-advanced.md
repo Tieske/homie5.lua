@@ -90,3 +90,8 @@ A few things that aren't obvious from reading either call alone:
 default logger. Configure that logger (level, appender, ...) the way you
 would for any other LuaLogging-based library; `homie5` itself doesn't touch
 the logging configuration beyond calling `require("logging").defaultLogger()`.
+
+This is the library's own internal diagnostic logger, not `device.logger` --
+see [1.5 Alerts, logging and broadcasts](01-introduction.md.html#1_5_Alerts__logging_and_broadcasts)
+for per-device `$log` publishing and the `homie-log/1/0` capability that
+controls it.
