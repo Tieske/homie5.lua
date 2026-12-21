@@ -46,30 +46,6 @@ local M = setmetatable({}, {
 
 
 
--- Renders `fmt, ...` into a single, already-formatted message, the same way
--- lualogging's own (private) message formatting does. Needed here because
--- the result is formatted once and forwarded as a plain string to *both*
--- children, rather than risking a stray `%` in the rendered message being
--- misinterpreted by a second, independent format pass on the system side.
-local function render(fmt, ...)
-  local f_type = type(fmt)
-  if f_type == "string" then
-    if select("#", ...) > 0 then
-      local ok, msg = pcall(string.format, fmt, ...)
-      if ok then
-        return msg
-      end
-      return "Error formatting log message: " .. msg
-    end
-    return fmt
-  elseif f_type == "function" then
-    return fmt(...)
-  end
-  return tostring(fmt)
-end
-
-
-
 --- Creates a new logger that publishes to a device's `$log/[level]` topics
 -- and unconditionally forwards every message to a system logger too.
 -- @tparam table params
@@ -106,9 +82,8 @@ function M.new(params)
   for _, level in ipairs(LOG_LEVELS) do
     local name = level:lower()
     wrapper[name] = function(_, fmt, ...)
-      local msg = render(fmt, ...)
-      device_logger:log(level, msg)
-      system_logger:log(level, "[%s] %s", device.id, msg)
+      device_logger[name](device_logger, fmt, ...)
+      system_logger:log(level, "[%s] " .. tostring(fmt), device.id, ...)
     end
   end
 
