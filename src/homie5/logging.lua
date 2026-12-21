@@ -9,7 +9,9 @@
 --
 -- Every `Device` already gets one of these for free, as `device.logger`
 -- (see `homie5.device:__init`) -- this module is for building one by hand,
--- eg. for use outside a `Device`.
+-- eg. for use outside a `Device`. The returned wrapper duck-types as a
+-- regular lualogging logger (it has `getPrint` too), so it works anywhere
+-- one is expected.
 -- @usage
 -- local Device = require "homie5.device"
 --
@@ -36,6 +38,13 @@ local LEVEL_NAMES = {
 -- the levels that get a log-call convenience method; "OFF" does not (matches
 -- lualogging's own `logging.new`, which never assigns one for it either).
 local LOG_LEVELS = { "DEBUG", "INFO", "WARN", "ERROR", "FATAL" }
+
+-- lualogging's `getPrint` is a plain `(self, level)` function with no state
+-- tied to the instance it came from -- it only reads `self.level_order` and
+-- calls `self:log(...)`. Reused as-is here (grabbed once off a throwaway
+-- instance) so our wrapper duck-types as a proper lualogging logger, which
+-- `logging.defaultLogger()`'s own setter requires.
+local GET_PRINT = logging.new(function() end).getPrint
 
 local M = setmetatable({}, {
   __call = function(self, ...)
@@ -73,7 +82,7 @@ function M.new(params)
     return device:log(LEVEL_NAMES[level], message)
   end, startLevel)
 
-  local wrapper = { _homie5_device_logger = true }
+  local wrapper = { _homie5_device_logger = true, getPrint = GET_PRINT }
 
   for _, level in ipairs(LOG_LEVELS) do
     local name = level:lower()
@@ -98,6 +107,11 @@ function M.new(params)
     self.level = device_logger.level
     self.level_order = device_logger.level_order
   end
+
+  -- initialize level/level_order (needed by getPrint's gate check), matching
+  -- lualogging's own `logging.new`, which also sets the level once before
+  -- returning.
+  wrapper:setLevel(startLevel)
 
   return wrapper
 end

@@ -28,13 +28,12 @@ describe("homie5.logging", function()
   end
 
 
-  -- lualogging's own `defaultLogger()` setter requires a `getPrint` method
-  -- to accept a new value, which our wrapper doesn't have -- so tests stub
-  -- the getter function directly instead, bypassing that unrelated check.
+  -- sets `logging.defaultLogger()` to `logger`; call the returned function
+  -- to put it back.
   local function stub_default_logger(logger)
-    local original = logging.defaultLogger
-    logging.defaultLogger = function() return logger end
-    return function() logging.defaultLogger = original end
+    local original = logging.defaultLogger()
+    logging.defaultLogger(logger)
+    return function() logging.defaultLogger(original) end
   end
 
 
@@ -94,6 +93,17 @@ describe("homie5.logging", function()
 
     assert.same({ { level = "FATAL", message = "[thermostat] broker gone" } }, first_calls)
     assert.same({}, later_calls)
+  end)
+
+
+  it("exposes getPrint, duck-typing as a regular lualogging logger", function()
+    local device = fake_device(true)
+    local log = homie5_appender.new{ device = device }
+
+    local info_print = log:getPrint("INFO")
+    info_print("hello", "world")
+
+    assert.same({ { level = "info", message = "hello world" } }, device.calls)
   end)
 
 

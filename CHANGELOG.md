@@ -42,7 +42,9 @@ The scope of what is covered by the version number excludes:
   device construction and prefixed with the device id, gated independently
   by its own level. Constructing a device whose resolved default logger is
   itself a homie5 device logger raises an error, since forwarding to it
-  would recurse forever.
+  would recurse forever. `device.logger` duck-types as a regular
+  lualogging logger (it has `getPrint` too), so it can itself be passed to
+  `logging.defaultLogger()`.
 
 ### Version 0.1.0, released 19-Dec-2026
 
