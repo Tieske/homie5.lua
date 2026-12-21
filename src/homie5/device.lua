@@ -73,7 +73,10 @@ local function create_broadcast_handler(device, handler)
       device.logger:debug("[homie] failed to acknowledge broadcast message: %s", err)
     end
     handler(device, msg)
-    return Mediator.CONTINUE
+    -- mediator2 only records a subscriber as "matched" in `publish`'s result
+    -- table when it returns a non-nil 2nd value -- `_on_message` relies on
+    -- that to tell a handled topic from a genuinely unknown one.
+    return Mediator.CONTINUE, true
   end
 end
 
@@ -274,7 +277,8 @@ function Device:__init()
           self.mqtt:acknowledge(msg)
           self.logger:debug("[homie] restoring state from broker for '%s'", prop.topic)
           prop:rset(msg.payload)
-          return Mediator.CONTINUE
+          -- see `create_broadcast_handler`'s comment on the 2nd return value
+          return Mediator.CONTINUE, true
         end)
       end
 
@@ -284,7 +288,8 @@ function Device:__init()
         self.mediator:addSubscriber(split_topic(topic), function(msg)
           self.mqtt:acknowledge(msg)
           prop:rset(msg.payload)
-          return Mediator.CONTINUE
+          -- see `create_broadcast_handler`'s comment on the 2nd return value
+          return Mediator.CONTINUE, true
         end)
       end
     end

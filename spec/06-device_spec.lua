@@ -54,6 +54,17 @@ describe("homie5.device", function()
   end
 
 
+  -- A logger stub recording every `debug` format string passed to it, so a
+  -- test can assert `_on_message`'s "unknown topic" fallback never fires for
+  -- a topic that was actually handled (regression: mediator2 only counts a
+  -- subscriber as having matched when it returns a non-nil 2nd value, which
+  -- `_on_message` relies on, so every internal subscriber must provide one).
+  local function new_recording_logger()
+    local debug_fmts = {}
+    return { debug = function(_, fmt) debug_fmts[#debug_fmts + 1] = fmt end }, debug_fmts
+  end
+
+
   before_each(function()
     broker = FakeBroker4.new()
   end)
@@ -413,6 +424,34 @@ describe("homie5.device", function()
     end))
 
 
+    it("does not log 'unknown topic' for a '/set' that was actually handled (regression)",
+    bc.timeout(3, function()
+      local logger, debug_fmts = new_recording_logger()
+      local device = new_device({
+        id = "dev1",
+        logger = logger,
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              ["target-temp"] = {
+                name = "Target temperature", datatype = "integer", settable = true, default = 20,
+              },
+            },
+          },
+        },
+      })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = "homie/5/dev1/sensor/target-temp/set", payload = "25" }
+      bc.wait(function() return device.nodes.sensor.properties["target-temp"]:get() == 25 end)
+
+      assert.is_false(table_contains(debug_fmts, "[homie] received unknown topic: %s"))
+    end))
+
+
     it("survives a zero-length payload published to a '/set' topic", bc.timeout(3, function()
       local device = new_device({
         id = "dev1",
@@ -484,6 +523,28 @@ describe("homie5.device", function()
       bc.wait(function() return seen_msg ~= nil end)
       assert.equals(device, seen_device)
       assert.equals("fire", seen_msg.payload)
+    end))
+
+
+    it("does not log 'unknown topic' for a broadcast that was actually handled (regression)",
+    bc.timeout(3, function()
+      local logger, debug_fmts = new_recording_logger()
+      local seen_msg
+      local device = new_device({
+        id = "dev1",
+        logger = logger,
+        broadcast = {
+          alarm = function(_, msg) seen_msg = msg end,
+        },
+      })
+      device:start()
+      bc.wait(function() return device:get_state() == "ready" end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = "homie/5/$broadcast/alarm", payload = "fire" }
+      bc.wait(function() return seen_msg ~= nil end)
+
+      assert.is_false(table_contains(debug_fmts, "[homie] received unknown topic: %s"))
     end))
 
   end)
@@ -754,6 +815,38 @@ describe("homie5.device", function()
 
       bc.wait(function() return device:get_state() == "ready" end, 3)
       assert.equals(42, device.nodes.sensor.properties.temp:get())
+    end))
+
+
+    it("does not log 'unknown topic' for a '$target' that was actually handled (regression)",
+    bc.timeout(3, function()
+      local logger, debug_fmts = new_recording_logger()
+      local device = new_device({
+        id = "dev1",
+        logger = logger,
+        broker_state = 1,
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", default = 0 },
+            },
+          },
+        },
+      })
+      device:start()
+
+      local restore_topic = "homie/5/dev1/sensor/temp/$target"
+      bc.wait(function()
+        local conn = find_broker_connection("dev1")
+        return conn ~= nil and table_contains(conn.subscriptions, restore_topic)
+      end)
+
+      local observer = new_observer("observer")
+      observer:publish{ topic = restore_topic, payload = "42" }
+      bc.wait(function() return device.nodes.sensor.properties.temp:get() == 42 end)
+
+      assert.is_false(table_contains(debug_fmts, "[homie] received unknown topic: %s"))
     end))
 
   end)

@@ -30,6 +30,13 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
+### Unreleased
+
+- fix: `_on_message` logged a spurious "received unknown topic" debug message
+  for every `/set`, `/$target` restore, and broadcast message actually
+  handled -- `mediator2` only counts a subscriber as matched when it returns
+  a non-nil 2nd value, which none of these internal subscribers did.
+
 ### Version 0.2.0, released 21-Dec-2026
 
 - feat: every `Device` implements the `homie-log/1/0` capability by
