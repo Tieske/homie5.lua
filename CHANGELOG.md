@@ -30,7 +30,7 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
-### Unreleased
+### Version 0.2.1, released 22-Dec-2026
 
 - fix: `_on_message` logged a spurious "received unknown topic" debug message
   for every `/set`, `/$target` restore, and broadcast message actually
