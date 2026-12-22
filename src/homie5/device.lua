@@ -73,7 +73,9 @@ local function create_broadcast_handler(device, handler)
       device.logger:debug("[homie] failed to acknowledge broadcast message: %s", err)
     end
     handler(device, msg)
-    return Mediator.CONTINUE
+    -- return a 2nd result value to indicate it was handled. Will be stored in
+    -- mediator2's result array.
+    return Mediator.CONTINUE, true
   end
 end
 
@@ -274,7 +276,9 @@ function Device:__init()
           self.mqtt:acknowledge(msg)
           self.logger:debug("[homie] restoring state from broker for '%s'", prop.topic)
           prop:rset(msg.payload)
-          return Mediator.CONTINUE
+          -- return a 2nd result value to indicate it was handled. Will be stored in
+          -- mediator2's result array.
+          return Mediator.CONTINUE, true
         end)
       end
 
@@ -284,7 +288,9 @@ function Device:__init()
         self.mediator:addSubscriber(split_topic(topic), function(msg)
           self.mqtt:acknowledge(msg)
           prop:rset(msg.payload)
-          return Mediator.CONTINUE
+          -- return a 2nd result value to indicate it was handled. Will be stored in
+          -- mediator2's result array.
+          return Mediator.CONTINUE, true
         end)
       end
     end
