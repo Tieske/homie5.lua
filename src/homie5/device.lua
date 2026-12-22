@@ -269,7 +269,7 @@ function Device:__init()
   self._restore_topics = {}
   for _, node in pairs(self.nodes) do
     for _, prop in pairs(node.properties) do
-      if prop.retained then
+      if prop.retained and prop.settable then
         local topic = prop.topic .. "/$target"
         self._restore_topics[#self._restore_topics + 1] = topic
         self.mediator:addSubscriber(split_topic(topic), function(msg)
@@ -509,7 +509,8 @@ end
 
 
 
--- Publishes $description plus every retained property's value and $target.
+-- Publishes $description plus every retained property's value, and every
+-- settable retained property's $target.
 -- A retained property that still has no value (no `default`, and nothing
 -- restored from the broker) is skipped entirely, rather than publishing a
 -- placeholder -- so a timeseries logger subscribed to it sees no datapoint
@@ -538,7 +539,9 @@ function Device:_publish_device()
         if value ~= nil then
           local pvalue = prop:pack(value)
           topics[prop.topic] = pvalue
-          topics[prop.topic .. "/$target"] = pvalue
+          if prop.settable then
+            topics[prop.topic .. "/$target"] = pvalue
+          end
         end
       end
     end
@@ -561,8 +564,9 @@ end
 
 
 
--- Restores retained property values from the broker's "/$target" topics:
--- subscribes, waits `self.broker_state` seconds, then unsubscribes again.
+-- Restores settable retained properties' values from the broker's "/$target"
+-- topics: subscribes, waits `self.broker_state` seconds, then unsubscribes
+-- again.
 function Device:_restore_from_broker()
   local ok, err = utils.subscribe_topics(self.mqtt, self._restore_topics, false, 60)
   if not ok then
@@ -631,7 +635,7 @@ end
 -- while still restoring/verifying initial values during init (see
 -- `_send_property_value`) -- there is no send-queue yet, this is deferred to a
 -- future sibling repo (see plan.md's parked items). Only called by
--- `Property:_set` for retained properties.
+-- `Property:_set` for settable retained properties.
 -- @tparam string topic property topic to post to, WITHOUT the "/$target" suffix.
 -- @tparam string pvalue the packed/serialized value to send over the wire
 function Device:_send_property_target(topic, pvalue)

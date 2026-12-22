@@ -30,6 +30,15 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
+### Unreleased
+
+- fix: `$target` is only published, and only restored via `broker_state`, for
+  settable retained properties. A non-settable property mirrors a
+  measured/reported value with no target concept of its own; publishing
+  `$target` for it violates the Homie5 spec's bridging-device rule, and
+  broker-based restore now only applies to settable properties -- a
+  non-settable one always starts from its declared `default`.
+
 ### Version 0.2.1, released 22-Dec-2026
 
 - fix: `_on_message` logged a spurious "received unknown topic" debug message

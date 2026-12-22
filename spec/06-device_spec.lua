@@ -318,7 +318,46 @@ describe("homie5.device", function()
 
   describe("retained property publishing", function()
 
-    it("publishes both the value and $target for a retained property", bc.timeout(3, function()
+    it("publishes both the value and $target for a settable retained property",
+       bc.timeout(3, function()
+      local observer = new_observer("observer")
+      local value_seen, target_seen, subscribed_count = nil, nil, 0
+
+      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
+      observer:on("message", function(packet)
+        if packet.topic == "homie/5/dev1/sensor/temp" then
+          value_seen = packet.payload
+        elseif packet.topic == "homie/5/dev1/sensor/temp/$target" then
+          target_seen = packet.payload
+        end
+      end)
+      observer:subscribe{ topic = "homie/5/dev1/sensor/temp" }
+      observer:subscribe{ topic = "homie/5/dev1/sensor/temp/$target" }
+      bc.wait(function() return subscribed_count == 2 end)
+
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = {
+                name = "Temperature", datatype = "integer", default = 21, settable = true,
+              },
+            },
+          },
+        },
+      })
+      device:start()
+
+      bc.wait(function() return value_seen ~= nil and target_seen ~= nil end)
+      assert.equals("21", value_seen)
+      assert.equals("21", target_seen)
+    end))
+
+
+    it("publishes the value but never $target for a non-settable retained property " ..
+       "(regression)", bc.timeout(3, function()
       local observer = new_observer("observer")
       local value_seen, target_seen, subscribed_count = nil, nil, 0
 
@@ -347,9 +386,11 @@ describe("homie5.device", function()
       })
       device:start()
 
-      bc.wait(function() return value_seen ~= nil and target_seen ~= nil end)
+      bc.wait(function() return value_seen ~= nil end)
+      copas.pause(0.2) -- give an (unwanted) $target publish a chance to arrive
+
       assert.equals("21", value_seen)
-      assert.equals("21", target_seen)
+      assert.is_nil(target_seen)
     end))
 
 
@@ -379,7 +420,7 @@ describe("homie5.device", function()
           sensor = {
             name = "Sensor",
             properties = {
-              temp = { name = "Temperature", datatype = "integer" },
+              temp = { name = "Temperature", datatype = "integer", settable = true },
             },
           },
         },
@@ -494,6 +535,25 @@ describe("homie5.device", function()
       })
 
       assert.is_false(table_contains(device._settable_topics, "homie/5/dev1/sensor/temp/set"))
+    end)
+
+
+    it("does not register a '$target' restore subscription for a non-settable property",
+    function()
+      local device = new_device({
+        id = "dev1",
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", settable = false },
+            },
+          },
+        },
+      })
+
+      assert.is_false(
+        table_contains(device._restore_topics, "homie/5/dev1/sensor/temp/$target"))
     end)
 
   end)
@@ -788,7 +848,7 @@ describe("homie5.device", function()
     end))
 
 
-    it("restores a retained property's value from the broker's $target topic", bc.timeout(3,
+    it("restores a settable property's value from the broker's $target topic", bc.timeout(3,
     function()
       local device = new_device({
         id = "dev1",
@@ -797,7 +857,7 @@ describe("homie5.device", function()
           sensor = {
             name = "Sensor",
             properties = {
-              temp = { name = "Temperature", datatype = "integer", default = 0 },
+              temp = { name = "Temperature", datatype = "integer", default = 0, settable = true },
             },
           },
         },
@@ -829,7 +889,7 @@ describe("homie5.device", function()
           sensor = {
             name = "Sensor",
             properties = {
-              temp = { name = "Temperature", datatype = "integer", default = 0 },
+              temp = { name = "Temperature", datatype = "integer", default = 0, settable = true },
             },
           },
         },
@@ -847,6 +907,34 @@ describe("homie5.device", function()
       bc.wait(function() return device.nodes.sensor.properties.temp:get() == 42 end)
 
       assert.is_false(table_contains(debug_fmts, "[homie] received unknown topic: %s"))
+    end))
+
+
+    it("never restores a non-settable property from $target, even with broker_state set " ..
+       "(regression)", bc.timeout(3, function()
+      local device = new_device({
+        id = "dev1",
+        broker_state = 1,
+        nodes = {
+          sensor = {
+            name = "Sensor",
+            properties = {
+              temp = { name = "Temperature", datatype = "integer", default = 0 },
+            },
+          },
+        },
+      })
+      device:start()
+
+      -- give the (non-existent) restore window a moment, then confirm it
+      -- never subscribed to $target for this non-settable property at all
+      copas.pause(0.3)
+      local conn = find_broker_connection("dev1")
+      assert.is_false(
+        table_contains(conn.subscriptions, "homie/5/dev1/sensor/temp/$target"))
+
+      bc.wait(function() return device:get_state() == "ready" end, 3)
+      assert.equals(0, device.nodes.sensor.properties.temp:get())
     end))
 
   end)

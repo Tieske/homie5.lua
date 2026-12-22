@@ -103,7 +103,7 @@ describe("conformance: real broker", function()
         sensor = {
           name = "Sensor",
           properties = {
-            temp = { name = "Temperature", datatype = "integer", default = 0 },
+            temp = { name = "Temperature", datatype = "integer", default = 0, settable = true },
           },
         },
       }
@@ -138,7 +138,7 @@ describe("conformance: real broker", function()
         sensor = {
           name = "Sensor",
           properties = {
-            temp = { name = "Temperature", datatype = "integer", default = 0 },
+            temp = { name = "Temperature", datatype = "integer", default = 0, settable = true },
           },
         },
       }

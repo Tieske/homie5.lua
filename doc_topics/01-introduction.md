@@ -76,10 +76,12 @@ before the device has connected at all). `device:stop()` announces
 ## 1.4 Restoring state across restarts
 
 Properties are normally reset to their `default` on every process restart.
-To instead recover the last known value from the broker's retained
-`.../$target` topics, pass `broker_state = <seconds>`: the device subscribes
-to those topics for that many seconds right after connecting, before falling
-back to `default` for anything it didn't hear back.
+To instead recover a settable property's last known value from the broker's
+retained `.../$target` topic, pass `broker_state = <seconds>`: the device
+subscribes to those topics for that many seconds right after connecting,
+before falling back to `default` for anything it didn't hear back. This only
+applies to settable properties -- a non-settable one always starts from
+`default`, since it has no `$target` of its own to restore from.
 
 ## 1.5 Alerts, logging and broadcasts
 
