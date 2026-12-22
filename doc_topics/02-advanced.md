@@ -91,7 +91,7 @@ would for any other LuaLogging-based library; `homie5` itself doesn't touch
 the logging configuration beyond calling `require("logging").defaultLogger()`.
 
 This is the library's own internal diagnostic logger, not `device.logger` --
-see [1.5 Alerts, logging and broadcasts](01-introduction.md.html#1_5_Alerts__logging_and_broadcasts)
+see [1.6 Logging](01-introduction.md.html#1_6_Logging)
 for the per-device `$log`/`homie-log/1/0` model. Every device's log messages
 also unconditionally land here too, so this default logger gives a single
 destination with both the library's own diagnostics and every device's own
