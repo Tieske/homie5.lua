@@ -83,7 +83,7 @@ before falling back to `default` for anything it didn't hear back. This only
 applies to settable properties -- a non-settable one always starts from
 `default`, since it has no `$target` of its own to restore from.
 
-## 1.5 Alerts, logging and broadcasts
+## 1.5 Alerts and broadcasts
 
 * `device:alert(id, message)` publishes a retained `$alert/[id]`; call it
   with no message (or `nil`) to clear it. `device:get_alert(id)` returns the
@@ -109,11 +109,14 @@ applies to settable properties -- a non-settable one always starts from
   ```
 
   An id outside the declared list raises an error rather than returning `nil`.
-* `device:log(level, message)` publishes a non-retained `$log/[level]`
-  (`level` is one of `debug`, `info`, `warn`, `error`, `fatal`).
 * A `broadcast` table of `{ [topic] = handler }` entries lets the device react
   to `$broadcast` messages, which any device on the same domain may send and
   any device may receive.
+
+## 1.6 Logging
+
+* `device:log(level, message)` publishes a non-retained `$log/[level]`
+  (`level` is one of `debug`, `info`, `warn`, `error`, `fatal`).
 
 Every device gets its own [lualogging](https://lunarmodules.github.io/lualogging/)
 -shaped logger for free, as `device.logger` -- `log:warn(...)`-style calls on
@@ -175,7 +178,7 @@ suppresses `$log` publishing for that device (mapped to LuaLogging's own
 `OFF` level); `parent` is only offered as a value on a child device, and only
 when its parent also implements `homie-log/1/0`.
 
-## 1.6 Device hierarchy
+## 1.7 Device hierarchy
 
 A device can have child devices of its own -- each a full sibling device
 (own `$state`/`$description`/`$log`/etc., own base topic), sharing the
