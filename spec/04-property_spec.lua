@@ -167,10 +167,10 @@ describe("homie5.property", function()
 
   describe("_set()", function()
 
-    it("sends $target for a retained property, settable or not", function()
+    it("sends $target for a settable retained property", function()
       local device = new_stub_device(false)
       local prop = new_property({
-        datatype = "string", retained = true, settable = false, device = device,
+        datatype = "string", retained = true, settable = true, device = device,
       })
 
       prop:_set("hello", nil)
@@ -180,9 +180,23 @@ describe("homie5.property", function()
     end)
 
 
+    it("does not send $target for a non-settable property", function()
+      local device = new_stub_device(false)
+      local prop = new_property({
+        datatype = "string", retained = true, settable = false, device = device,
+      })
+
+      prop:_set("hello", nil)
+
+      assert.equals(0, #device.sent_targets)
+    end)
+
+
     it("does not send $target for a non-retained property", function()
       local device = new_stub_device(false)
-      local prop = new_property({ datatype = "string", retained = false, device = device })
+      local prop = new_property({
+        datatype = "string", retained = false, settable = true, device = device,
+      })
 
       prop:_set("hello", nil)
 
@@ -192,7 +206,9 @@ describe("homie5.property", function()
 
     it("treats a nil pvalue as a local (non-remote) set, packing the value itself", function()
       local device = new_stub_device(false)
-      local prop = new_property({ datatype = "integer", retained = true, device = device })
+      local prop = new_property({
+        datatype = "integer", retained = true, settable = true, device = device,
+      })
 
       prop:_set(5, nil)
 
@@ -202,7 +218,9 @@ describe("homie5.property", function()
 
     it("uses the given pvalue as-is for a remote set", function()
       local device = new_stub_device(false)
-      local prop = new_property({ datatype = "integer", retained = true, device = device })
+      local prop = new_property({
+        datatype = "integer", retained = true, settable = true, device = device,
+      })
 
       prop:_set(5, "005")
 
@@ -276,10 +294,10 @@ describe("homie5.property", function()
     end)
 
 
-    it("accepts a value for a retained, non-settable property during init (restore)", function()
+    it("accepts a value for a settable, retained property during init (restore)", function()
       local device = new_stub_device(true) -- in init phase
       local prop = new_property({
-        datatype = "string", retained = true, settable = false, device = device,
+        datatype = "string", retained = true, settable = true, device = device,
       })
 
       assert.is_true(prop:rset("hello"))
@@ -290,7 +308,18 @@ describe("homie5.property", function()
     it("skips a non-retained property during init without error", function()
       local device = new_stub_device(true)
       local prop = new_property({
-        datatype = "string", retained = false, settable = false, device = device,
+        datatype = "string", retained = false, settable = true, device = device,
+      })
+
+      assert.is_true(prop:rset("hello"))
+      assert.is_nil(prop:get())
+    end)
+
+
+    it("skips a retained, non-settable property during init without error", function()
+      local device = new_stub_device(true)
+      local prop = new_property({
+        datatype = "string", retained = true, settable = false, device = device,
       })
 
       assert.is_true(prop:rset("hello"))
