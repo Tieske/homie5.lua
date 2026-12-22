@@ -117,12 +117,12 @@ long-running change -- see <a href="../modules/homie5.property.html#">homie5.pro
 
 <pre>
 <span class="function-name">rset</span>(pvalue)                          <span class="comment">-- remote, via MQTT .../set
-</span>  gate: init-<span class="function-name">phase</span> (retained only) <span class="keyword">or</span> settable
+</span>  gate: init-<span class="function-name">phase</span> (retained + settable only) <span class="keyword">or</span> settable
   <span class="function-name">unpack</span>(pvalue) -&gt; value
   <span class="function-name">_set</span>(value, pvalue)
     <span class="function-name">validate</span>(value)
     remote = <span class="keyword">true</span>
-    <span class="keyword">if</span> retained: publish $target
+    <span class="keyword">if</span> retained <span class="keyword">and</span> settable: publish $target
     <span class="function-name">execute</span>(value, remote)            <span class="comment">-- default: update(value)
 </span>      <span class="function-name">validate</span>(value)  <span class="comment">-- again
 </span>      pack + compare + publish value
@@ -131,7 +131,7 @@ long-running change -- see <a href="../modules/homie5.property.html#">homie5.pro
 </span>  <span class="function-name">_set</span>(value, <span class="keyword">nil</span>)
     <span class="function-name">validate</span>(value)
     remote = <span class="keyword">false</span>; pvalue = <span class="function-name">pack</span>(value)
-    <span class="keyword">if</span> retained: publish $target
+    <span class="keyword">if</span> retained <span class="keyword">and</span> settable: publish $target
     <span class="function-name">execute</span>(value, remote)            <span class="comment">-- default: update(value)
 </span>      <span class="function-name">validate</span>(value)  <span class="comment">-- again
 </span>      pack + compare + publish value
@@ -142,9 +142,9 @@ long-running change -- see <a href="../modules/homie5.property.html#">homie5.pro
 
 <ul>
     <li><code>rset</code> gates the attempt before touching the value at all: during the
-    device's init phase every <em>retained</em> property accepts it (restoring
-    <code>$target</code>, regardless of <code>settable</code>), but once operational only
-    <code>settable</code> properties do.</li>
+    device's init phase a settable retained property accepts it (restoring
+    <code>$target</code>); once operational, every settable property does, whether
+    retained or not.</li>
     <li><code>validate</code> runs twice in the default path: once in <code>_set</code>, and again
     inside <code>update</code>. That's not redundant -- <code>execute</code> can be overridden to
     <em>not</em> call <code>update</code> immediately (e.g. a long-running hardware change), so
@@ -152,7 +152,7 @@ long-running change -- see <a href="../modules/homie5.property.html#">homie5.pro
     called with.</li>
     <li><code>$target</code> (the value the device is working towards) and the property's
     actual value are two different publishes: <code>_set</code> always publishes
-    <code>$target</code> first (for retained properties), then <code>execute</code>/<code>update</code>
+    <code>$target</code> first (for settable retained properties), then <code>execute</code>/<code>update</code>
     publishes the value itself once it has actually changed.</li>
 </ul>
 

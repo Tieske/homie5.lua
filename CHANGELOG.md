@@ -30,7 +30,7 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
-### Unreleased
+### Version 0.2.2, released 22-Dec-2026
 
 - fix: `$target` is only published, and only restored via `broker_state`, for
   settable retained properties. A non-settable property mirrors a
