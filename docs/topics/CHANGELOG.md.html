@@ -104,6 +104,15 @@
 <p><a name="Version_history"></a></p>
 <h2>Version history</h2>
 
+<h3>Version 0.2.1, released 22-Dec-2026</h3>
+
+<ul>
+    <li>fix: <code>_on_message</code> logged a spurious "received unknown topic" debug message
+    for every <code>/set</code>, <code>/$target</code> restore, and broadcast message actually
+    handled -- <code>mediator2</code> only counts a subscriber as matched when it returns
+    a non-nil 2nd value, which none of these internal subscribers did.</li>
+</ul>
+
 <h3>Version 0.2.0, released 21-Dec-2026</h3>
 
 <ul>
