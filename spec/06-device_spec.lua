@@ -3,6 +3,7 @@ local mqtt = require "mqtt"
 local mqtt_loop = require "mqtt.loop"
 local bc = require "busted-copas"
 local FakeBroker4 = require "busted-luamqttt.fake_broker4"
+local Recorder = require "busted-luamqttt.recorder"
 local cjson = require "cjson.safe"
 
 local Device = require "homie5.device"
@@ -38,11 +39,27 @@ describe("homie5.device", function()
   end
 
 
+  -- A `Recorder` wrapping a fresh observer client, for specs that subscribe
+  -- and assert on what arrives rather than just injecting messages.
+  local function new_recorder(id)
+    return Recorder.new(new_observer(id))
+  end
+
+
   local function table_contains(list, value)
     for _, v in ipairs(list) do
       if v == value then return true end
     end
     return false
+  end
+
+
+  -- `Recorder:history()` returns records (`{ topic =, payload =, packet = }`),
+  -- not bare payloads -- extract just the payloads for a sequence assertion.
+  local function payloads_of(history)
+    local list = {}
+    for i, record in ipairs(history) do list[i] = record.payload end
+    return list
   end
 
 
@@ -140,21 +157,16 @@ describe("homie5.device", function()
 
 
     it("announces $state through init and ready in order", bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local states, subscribed = {}, false
-
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) states[#states + 1] = packet.payload end)
-      observer:subscribe{ topic = "homie/5/dev1/$state" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$state")
 
       local device = new_device({ id = "dev1" })
       device:start()
 
       bc.wait(function() return device:get_state() == "ready" end)
-      bc.wait(function() return #states >= 2 end)
+      bc.wait(function() return #rec:history("homie/5/dev1/$state") >= 2 end)
 
-      assert.same({ "init", "ready" }, states)
+      assert.same({ "init", "ready" }, payloads_of(rec:history("homie/5/dev1/$state")))
     end))
 
 
@@ -163,17 +175,15 @@ describe("homie5.device", function()
       device:start()
       bc.wait(function() return device:get_state() == "ready" end)
 
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet.payload end)
-      observer:subscribe{ topic = "homie/5/dev1/$state" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$state")
 
       device:stop()
 
-      bc.wait(function() return received ~= nil end)
-      assert.equals("disconnected", received)
+      -- the retained SUBACK delivery already handed us "ready"; filter on the
+      -- specific payload we're waiting for instead of "any message arrived"
+      local msg = rec:wait_for("homie/5/dev1/$state", "disconnected")
+      assert.equals("disconnected", msg.payload)
       assert.equals("disconnected", device:get_state())
     end))
 
@@ -184,12 +194,8 @@ describe("homie5.device", function()
   describe("$description", function()
 
     it("publishes homie, version, name and the declared nodes", bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet.payload end)
-      observer:subscribe{ topic = "homie/5/dev1/$description" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$description")
 
       local device = new_device({
         id = "dev1",
@@ -205,8 +211,8 @@ describe("homie5.device", function()
       })
       device:start()
 
-      bc.wait(function() return received ~= nil end)
-      local description = cjson.decode(received)
+      local msg = rec:wait_for("homie/5/dev1/$description")
+      local description = cjson.decode(msg.payload)
 
       assert.equals("5.0", description.homie)
       assert.equals("My Device", description.name)
@@ -243,17 +249,13 @@ describe("homie5.device", function()
 
     it("lists the node's '$profile' and the auto-derived extension in $description",
        bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet.payload end)
-      observer:subscribe{ topic = "homie/5/dev1/$description" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$description")
 
       new_profiled_device({ id = "dev1" }):start()
 
-      bc.wait(function() return received ~= nil end)
-      local description = cjson.decode(received)
+      local msg = rec:wait_for("homie/5/dev1/$description")
+      local description = cjson.decode(msg.payload)
 
       assert.same({ "homie-sensor-temperature/1/3" }, description.nodes.sensor["$profile"])
       assert.same({ "nl.thijsschreijer.profiles:1.0" }, description.extensions)
@@ -262,35 +264,25 @@ describe("homie5.device", function()
 
     it("publishes the nested '$profile/<name>/<major>' = minor topic",
        bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet)
-        received = packet.payload
-      end)
-      observer:subscribe{ topic = "homie/5/dev1/sensor/$profile/homie-sensor-temperature/1" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/sensor/$profile/homie-sensor-temperature/1")
 
       new_profiled_device({ id = "dev1" }):start()
 
-      bc.wait(function() return received ~= nil end)
-      assert.equals("3", received)
+      local msg = rec:wait_for("homie/5/dev1/sensor/$profile/homie-sensor-temperature/1")
+      assert.equals("3", msg.payload)
     end))
 
 
     it("lists a device-level '$profile' and the auto-derived extension in $description",
        bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet.payload end)
-      observer:subscribe{ topic = "homie/5/dev1/$description" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$description")
 
       new_device({ id = "dev1", profile = { "homie-light-dimmable/1/0" } }):start()
 
-      bc.wait(function() return received ~= nil end)
-      local description = cjson.decode(received)
+      local msg = rec:wait_for("homie/5/dev1/$description")
+      local description = cjson.decode(msg.payload)
 
       assert.same({ "homie-light-dimmable/1/0" }, description["$profile"])
       assert.same({ "nl.thijsschreijer.profiles:1.0" }, description.extensions)
@@ -299,17 +291,13 @@ describe("homie5.device", function()
 
     it("publishes the device-level nested '$profile/<name>/<major>' = minor topic",
        bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet.payload end)
-      observer:subscribe{ topic = "homie/5/dev1/$profile/homie-light-dimmable/1" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$profile/homie-light-dimmable/1")
 
       new_device({ id = "dev1", profile = { "homie-light-dimmable/1/0" } }):start()
 
-      bc.wait(function() return received ~= nil end)
-      assert.equals("0", received)
+      local msg = rec:wait_for("homie/5/dev1/$profile/homie-light-dimmable/1")
+      assert.equals("0", msg.payload)
     end))
 
   end)
@@ -320,20 +308,9 @@ describe("homie5.device", function()
 
     it("publishes both the value and $target for a settable retained property",
        bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local value_seen, target_seen, subscribed_count = nil, nil, 0
-
-      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
-      observer:on("message", function(packet)
-        if packet.topic == "homie/5/dev1/sensor/temp" then
-          value_seen = packet.payload
-        elseif packet.topic == "homie/5/dev1/sensor/temp/$target" then
-          target_seen = packet.payload
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/dev1/sensor/temp" }
-      observer:subscribe{ topic = "homie/5/dev1/sensor/temp/$target" }
-      bc.wait(function() return subscribed_count == 2 end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/sensor/temp")
+      rec:subscribe("homie/5/dev1/sensor/temp/$target")
 
       local device = new_device({
         id = "dev1",
@@ -350,28 +327,18 @@ describe("homie5.device", function()
       })
       device:start()
 
-      bc.wait(function() return value_seen ~= nil and target_seen ~= nil end)
-      assert.equals("21", value_seen)
-      assert.equals("21", target_seen)
+      local value_msg = rec:wait_for("homie/5/dev1/sensor/temp")
+      local target_msg = rec:wait_for("homie/5/dev1/sensor/temp/$target")
+      assert.equals("21", value_msg.payload)
+      assert.equals("21", target_msg.payload)
     end))
 
 
     it("publishes the value but never $target for a non-settable retained property " ..
        "(regression)", bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local value_seen, target_seen, subscribed_count = nil, nil, 0
-
-      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
-      observer:on("message", function(packet)
-        if packet.topic == "homie/5/dev1/sensor/temp" then
-          value_seen = packet.payload
-        elseif packet.topic == "homie/5/dev1/sensor/temp/$target" then
-          target_seen = packet.payload
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/dev1/sensor/temp" }
-      observer:subscribe{ topic = "homie/5/dev1/sensor/temp/$target" }
-      bc.wait(function() return subscribed_count == 2 end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/sensor/temp")
+      rec:subscribe("homie/5/dev1/sensor/temp/$target")
 
       local device = new_device({
         id = "dev1",
@@ -386,33 +353,20 @@ describe("homie5.device", function()
       })
       device:start()
 
-      bc.wait(function() return value_seen ~= nil end)
+      local value_msg = rec:wait_for("homie/5/dev1/sensor/temp")
       copas.pause(0.2) -- give an (unwanted) $target publish a chance to arrive
 
-      assert.equals("21", value_seen)
-      assert.is_nil(target_seen)
+      assert.equals("21", value_msg.payload)
+      assert.equals(0, rec:count("homie/5/dev1/sensor/temp/$target"))
     end))
 
 
     it("publishes nothing for a retained property with no 'default' and no value yet",
        bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local description_seen, value_seen, target_seen, subscribed_count = nil, nil, nil, 0
-
-      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
-      observer:on("message", function(packet)
-        if packet.topic == "homie/5/dev1/$description" then
-          description_seen = packet.payload
-        elseif packet.topic == "homie/5/dev1/sensor/temp" then
-          value_seen = packet.payload
-        elseif packet.topic == "homie/5/dev1/sensor/temp/$target" then
-          target_seen = packet.payload
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/dev1/$description" }
-      observer:subscribe{ topic = "homie/5/dev1/sensor/temp" }
-      observer:subscribe{ topic = "homie/5/dev1/sensor/temp/$target" }
-      bc.wait(function() return subscribed_count == 3 end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$description")
+      rec:subscribe("homie/5/dev1/sensor/temp")
+      rec:subscribe("homie/5/dev1/sensor/temp/$target")
 
       local device = new_device({
         id = "dev1",
@@ -429,9 +383,10 @@ describe("homie5.device", function()
       bc.wait(function() return device:get_state() == "ready" end)
       copas.pause(0.2) -- give any (unwanted) retained publish a chance to arrive
 
-      assert.is_not_nil(description_seen) -- $description itself still goes out
-      assert.is_nil(value_seen)
-      assert.is_nil(target_seen)
+      -- $description itself still goes out
+      assert.equals(1, rec:count("homie/5/dev1/$description"))
+      assert.equals(0, rec:count("homie/5/dev1/sensor/temp"))
+      assert.equals(0, rec:count("homie/5/dev1/sensor/temp/$target"))
       assert.is_nil(device.nodes.sensor.properties.temp:get())
     end))
 
@@ -614,12 +569,8 @@ describe("homie5.device", function()
   describe("alert()", function()
 
     it("publishes a retained message with the given id and message", bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet end)
-      observer:subscribe{ topic = "homie/5/dev1/$alert/battery-low" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$alert/battery-low")
 
       local device = new_device({ id = "dev1" })
       device:start()
@@ -627,22 +578,15 @@ describe("homie5.device", function()
 
       device:alert("battery-low", "battery at 5%")
 
-      bc.wait(function() return received ~= nil end)
-      assert.equals("battery at 5%", received.payload)
-      assert.is_true(received.retain)
+      local msg = rec:wait_for("homie/5/dev1/$alert/battery-low")
+      assert.equals("battery at 5%", msg.payload)
+      assert.is_true(msg.packet.retain)
     end))
 
 
     it("clears the alert with an empty payload when no message is given", bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, got_message, subscribed = nil, false, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet)
-        got_message = true
-        received = packet.payload
-      end)
-      observer:subscribe{ topic = "homie/5/dev1/$alert/battery-low" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$alert/battery-low")
 
       local device = new_device({ id = "dev1" })
       device:start()
@@ -650,9 +594,9 @@ describe("homie5.device", function()
 
       device:alert("battery-low")
 
-      bc.wait(function() return got_message end)
+      local msg = rec:wait_for("homie/5/dev1/$alert/battery-low")
       -- a zero-length MQTT payload decodes as `nil`, not "", at the wire level
-      assert.is_true(received == nil or received == "")
+      assert.is_true(msg.payload == nil or msg.payload == "")
     end))
 
 
@@ -744,31 +688,18 @@ describe("homie5.device", function()
     describe("clearing declared alerts on start", function()
 
       it("clears every declared alert's retained topic", bc.timeout(3, function()
-        local observer = new_observer("observer")
-        -- a zero-length MQTT payload decodes as `nil`, not "", at the wire
-        -- level, so track receipt separately rather than keying off the payload.
-        local got_message, payload = {}, {}
-        observer:on("message", function(packet)
-          got_message[packet.topic] = true
-          payload[packet.topic] = packet.payload
-        end)
-        local subscribed = false
-        observer:on("subscribe", function() subscribed = true end)
-        observer:subscribe{ topic = "homie/5/dev1/$alert/+" }
-        bc.wait(function() return subscribed end)
+        local rec = new_recorder("observer")
+        rec:subscribe("homie/5/dev1/$alert/+")
 
         local device = new_device({ id = "dev1", alerts = { "battery-low", "wifi-lost" } })
         device:start()
         bc.wait(function() return device:get_state() == "ready" end)
 
-        bc.wait(function()
-          return got_message["homie/5/dev1/$alert/battery-low"]
-             and got_message["homie/5/dev1/$alert/wifi-lost"]
-        end)
-        assert.is_true(payload["homie/5/dev1/$alert/battery-low"] == nil
-                        or payload["homie/5/dev1/$alert/battery-low"] == "")
-        assert.is_true(payload["homie/5/dev1/$alert/wifi-lost"] == nil
-                        or payload["homie/5/dev1/$alert/wifi-lost"] == "")
+        local battery_msg = rec:wait_for("homie/5/dev1/$alert/battery-low")
+        local wifi_msg = rec:wait_for("homie/5/dev1/$alert/wifi-lost")
+        -- a zero-length MQTT payload decodes as `nil`, not "", at the wire level
+        assert.is_true(battery_msg.payload == nil or battery_msg.payload == "")
+        assert.is_true(wifi_msg.payload == nil or wifi_msg.payload == "")
       end))
 
 
@@ -798,12 +729,8 @@ describe("homie5.device", function()
   describe("log()", function()
 
     it("publishes a non-retained message on $log/[level]", bc.timeout(3, function()
-      local observer = new_observer("observer")
-      local received, subscribed = nil, false
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet) received = packet end)
-      observer:subscribe{ topic = "homie/5/dev1/$log/warn" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/dev1/$log/warn")
 
       local device = new_device({ id = "dev1" })
       device:start()
@@ -811,9 +738,9 @@ describe("homie5.device", function()
 
       device:log("warn", "running low on memory")
 
-      bc.wait(function() return received ~= nil end)
-      assert.equals("running low on memory", received.payload)
-      assert.is_false(received.retain)
+      local msg = rec:wait_for("homie/5/dev1/$log/warn")
+      assert.equals("running low on memory", msg.payload)
+      assert.is_false(msg.packet.retain)
     end))
 
 
@@ -991,19 +918,9 @@ describe("homie5.device", function()
 
     it("reconfigure()/commit() brings a newly added child online and lists it",
        bc.timeout(3, function()
-      local parent_desc, child_state, subscribed_count = nil, nil, 0
-      local observer = new_observer("observer")
-      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
-      observer:on("message", function(packet)
-        if packet.topic == "homie/5/bridge/$description" then
-          parent_desc = packet.payload
-        elseif packet.topic == "homie/5/gas/$state" then
-          child_state = packet.payload
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/bridge/$description" }
-      observer:subscribe{ topic = "homie/5/gas/$state" }
-      bc.wait(function() return subscribed_count == 2 end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/bridge/$description")
+      rec:subscribe("homie/5/gas/$state")
 
       local device = new_device({ id = "bridge" })
       device:start()
@@ -1016,9 +933,11 @@ describe("homie5.device", function()
       assert.is_true(ok)
       assert.equals("ready", child:get_state())
 
-      bc.wait(function() return child_state == "ready" end)
+      rec:wait_for("homie/5/gas/$state", "ready")
       bc.wait(function()
-        return parent_desc ~= nil and table_contains(cjson.decode(parent_desc).children, "gas")
+        local history = rec:history("homie/5/bridge/$description")
+        local last = history[#history]
+        return last ~= nil and table_contains(cjson.decode(last.payload).children, "gas")
       end)
     end))
 
@@ -1034,31 +953,24 @@ describe("homie5.device", function()
       assert.is_true(device:commit())
       bc.wait(function() return device.children.gas:get_state() == "ready" end)
 
-      local got_state, state_payload, parent_desc, subscribed_count = false, nil, nil, 0
-      local observer = new_observer("observer")
-      observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
-      observer:on("message", function(packet)
-        if packet.topic == "homie/5/gas/$state" then
-          got_state = true
-          state_payload = packet.payload
-        elseif packet.topic == "homie/5/bridge/$description" then
-          parent_desc = packet.payload
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/gas/$state" }
-      observer:subscribe{ topic = "homie/5/bridge/$description" }
-      bc.wait(function() return subscribed_count == 2 end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/gas/$state")
+      rec:subscribe("homie/5/bridge/$description")
+      -- both topics are already retained (child is "ready", parent already
+      -- lists "gas") -- snapshot what's been seen so we can wait for
+      -- whatever arrives *next*, regardless of its (possibly nil) payload
+      local state_seen = #rec:history("homie/5/gas/$state")
+      local desc_seen = #rec:history("homie/5/bridge/$description")
 
       device:reconfigure()
       device:remove_child("gas")
       assert.is_true(device:commit())
 
-      bc.wait(function() return got_state end)
-      assert.is_true(state_payload == nil or state_payload == "")
+      local state_msg = rec:wait_for_next("homie/5/gas/$state", state_seen)
+      assert.is_true(state_msg.payload == nil or state_msg.payload == "")
 
-      bc.wait(function()
-        return parent_desc ~= nil and not table_contains(cjson.decode(parent_desc).children, "gas")
-      end)
+      local desc_msg = rec:wait_for_next("homie/5/bridge/$description", desc_seen)
+      assert.is_false(table_contains(cjson.decode(desc_msg.payload).children, "gas"))
     end))
 
 
@@ -1083,22 +995,19 @@ describe("homie5.device", function()
       assert.is_true(device:commit())
       bc.wait(function() return device.children.gas:get_state() == "ready" end)
 
-      local profile_cleared, subscribed = false, false
-      local observer = new_observer("observer")
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet)
-        if packet.payload == nil or packet.payload == "" then
-          profile_cleared = true
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/gas/sensor/$profile/homie-sensor-volume/1" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/gas/sensor/$profile/homie-sensor-volume/1")
+      -- already retained (the minor version published when the child came
+      -- online) -- wait for whatever arrives next, not this first value
+      local already_seen = #rec:history("homie/5/gas/sensor/$profile/homie-sensor-volume/1")
 
       device:reconfigure()
       device:remove_child("gas")
       assert.is_true(device:commit())
 
-      bc.wait(function() return profile_cleared end)
+      local msg = rec:wait_for_next("homie/5/gas/sensor/$profile/homie-sensor-volume/1",
+        already_seen)
+      assert.is_true(msg.payload == nil or msg.payload == "")
     end))
 
 
@@ -1113,22 +1022,16 @@ describe("homie5.device", function()
       assert.is_true(device:commit())
       bc.wait(function() return device.children.gas:get_state() == "ready" end)
 
-      local profile_cleared, subscribed = false, false
-      local observer = new_observer("observer")
-      observer:on("subscribe", function() subscribed = true end)
-      observer:on("message", function(packet)
-        if packet.payload == nil or packet.payload == "" then
-          profile_cleared = true
-        end
-      end)
-      observer:subscribe{ topic = "homie/5/gas/$profile/homie-sensor/1" }
-      bc.wait(function() return subscribed end)
+      local rec = new_recorder("observer")
+      rec:subscribe("homie/5/gas/$profile/homie-sensor/1")
+      local already_seen = #rec:history("homie/5/gas/$profile/homie-sensor/1")
 
       device:reconfigure()
       device:remove_child("gas")
       assert.is_true(device:commit())
 
-      bc.wait(function() return profile_cleared end)
+      local msg = rec:wait_for_next("homie/5/gas/$profile/homie-sensor/1", already_seen)
+      assert.is_true(msg.payload == nil or msg.payload == "")
     end))
 
 
