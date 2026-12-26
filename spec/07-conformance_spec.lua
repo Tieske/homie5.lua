@@ -7,6 +7,7 @@ local mqtt = require "mqtt"
 local mqtt_loop = require "mqtt.loop"
 local bc = require "busted-copas"
 local RealBroker = require "busted-luamqttt.real_broker"
+local Recorder = require "busted-luamqttt.recorder"
 local Device = require "homie5.device"
 
 
@@ -69,6 +70,11 @@ describe("conformance: real broker", function()
   end
 
 
+  local function new_recorder(id)
+    return Recorder.new(new_client(id))
+  end
+
+
 
   it("retains $description so a late subscriber still receives it", bc.timeout(10, function()
     if skip_if_unavailable() then return end
@@ -77,17 +83,13 @@ describe("conformance: real broker", function()
     device:start()
     bc.wait(function() return device:get_state() == "ready" end)
 
-    local observer = new_client("observer")
-    local received, subscribed
-    observer:on("subscribe", function() subscribed = true end)
-    observer:on("message", function(packet) received = packet end)
-    observer:subscribe{ topic = "homie/5/dev1/$description" }
+    local rec = new_recorder("observer")
+    rec:subscribe("homie/5/dev1/$description")
 
-    bc.wait(function() return subscribed end)
-    bc.wait(function() return received ~= nil end)
+    local msg = rec:wait_for("homie/5/dev1/$description")
 
-    assert.is_true(received.retain)
-    assert.matches('"homie":"5.0"', received.payload, 1, true)
+    assert.is_true(msg.packet.retain)
+    assert.matches('"homie":"5.0"', msg.payload, 1, true)
 
     device:stop()
   end))
@@ -198,27 +200,17 @@ describe("conformance: real broker", function()
     bc.wait(function() return tree:get_state() == "ready" end)
     bc.wait(function() return tree.children.gas:get_state() == "ready" end)
 
-    local root_ready_count, child_ready_count = 0, 0
-    local observer = new_client("observer")
-    observer:on("message", function(packet)
-      if packet.payload == "ready" then
-        if packet.topic == "homie/5/bridge/$state" then
-          root_ready_count = root_ready_count + 1
-        elseif packet.topic == "homie/5/gas/$state" then
-          child_ready_count = child_ready_count + 1
-        end
-      end
-    end)
-    local subscribed_count = 0
-    observer:on("subscribe", function() subscribed_count = subscribed_count + 1 end)
-    observer:subscribe{ topic = "homie/5/bridge/$state" }
-    observer:subscribe{ topic = "homie/5/gas/$state" }
-    bc.wait(function() return subscribed_count == 2 end)
+    local rec = new_recorder("observer")
+    rec:subscribe("homie/5/bridge/$state")
+    rec:subscribe("homie/5/gas/$state")
 
     -- $state is retained, so subscribing above already delivered one "ready"
     -- for each device -- wait for that before forcing the reconnect, so the
     -- counts below cleanly isolate what the reconnect itself re-announces.
-    bc.wait(function() return root_ready_count == 1 and child_ready_count == 1 end)
+    bc.wait(function()
+      return rec:count("homie/5/bridge/$state", "ready") == 1
+         and rec:count("homie/5/gas/$state", "ready") == 1
+    end)
 
     -- Force a live reconnect of the shared connection: luamqtt's own
     -- `reconnect` backoff defaults to 30s, far too slow for a test, so
@@ -227,7 +219,10 @@ describe("conformance: real broker", function()
     tree.mqtt:close_connection("simulated test disconnect")
     tree.mqtt.last_connect_time = 0
 
-    bc.wait(function() return root_ready_count == 2 and child_ready_count == 2 end, 8)
+    bc.wait(function()
+      return rec:count("homie/5/bridge/$state", "ready") == 2
+         and rec:count("homie/5/gas/$state", "ready") == 2
+    end, 8)
 
     tree:stop()
   end))
