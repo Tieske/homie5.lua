@@ -11,9 +11,12 @@ TAB=$(shell printf "\t")
 # dev/test dependencies; versions can be pinned. Example: "ldoc 1.4.6"
 DEV_ROCKS = "busted" "luacheck" "ldoc" "luacov" "busted-copas"
 
-# busted-luamqttt isn't published to LuaRocks yet (see the Homie 5 ecosystem
-# plan's "LuaRocks publishing deferred" decision), so it can't go in DEV_ROCKS
-# -- install it straight from its rockspec on GitHub instead.
+# busted-luamqttt is published to LuaRocks, but it's under active, fast-moving
+# co-development alongside this repo's own test suite -- new helpers routinely
+# land on its `main` branch days before a tagged release reaches LuaRocks (see
+# the Homie 5 ecosystem plan's test-infra sub-plan). Installing straight from
+# its scm-1 rockspec on GitHub, instead of through DEV_ROCKS, tracks `main`
+# so `make dev` always picks up the latest helpers immediately.
 BUSTED_LUAMQTTT_ROCKSPEC = https://raw.githubusercontent.com/Tieske/busted-luamqttt/main/busted-luamqttt-scm-1.rockspec
 
 
