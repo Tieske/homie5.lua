@@ -1,9 +1,8 @@
 local copas = require "copas"
-local mqtt = require "mqtt"
-local mqtt_loop = require "mqtt.loop"
 local bc = require "busted-copas"
 local FakeBroker4 = require "busted-luamqttt.fake_broker4"
 local Recorder = require "busted-luamqttt.recorder"
+local connect = require "busted-luamqttt.connect"
 local cjson = require "cjson.safe"
 
 local Device = require "homie5.device"
@@ -28,14 +27,7 @@ describe("homie5.device", function()
   -- A plain luamqtt client on the same fake broker, to observe/inject
   -- messages from "outside" the device under test.
   local function new_observer(id)
-    local client = mqtt.client{
-      id = id, uri = "fake-broker", clean = true, connector = broker:connector(),
-    }
-    local connected = false
-    client:on("connect", function() connected = true end)
-    mqtt_loop.add(client)
-    bc.wait(function() return connected end)
-    return client
+    return connect(broker, id)
   end
 
 
