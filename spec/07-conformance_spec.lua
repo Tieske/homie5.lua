@@ -59,13 +59,13 @@ describe("conformance: real broker", function()
   end
 
 
-  local function new_client(id)
+  local function new_observer(id)
     return connect(uri, id)
   end
 
 
   local function new_recorder(id)
-    return Recorder.new(new_client(id))
+    return Recorder.new(new_observer(id))
   end
 
 
