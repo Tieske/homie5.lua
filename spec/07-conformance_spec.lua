@@ -7,6 +7,7 @@ local bc = require "busted-copas"
 local RealBroker = require "busted-luamqttt.real_broker"
 local Recorder = require "busted-luamqttt.recorder"
 local connect = require "busted-luamqttt.connect"
+local force_reconnect = require "busted-luamqttt.force_reconnect"
 local Device = require "homie5.device"
 
 
@@ -206,12 +207,9 @@ describe("conformance: real broker", function()
          and rec:count("homie/5/gas/$state", "ready") == 1
     end)
 
-    -- Force a live reconnect of the shared connection: luamqtt's own
-    -- `reconnect` backoff defaults to 30s, far too slow for a test, so
-    -- reset `last_connect_time` to make it retry on the very next
-    -- `step()` instead of waiting out the backoff.
-    tree.mqtt:close_connection("simulated test disconnect")
-    tree.mqtt.last_connect_time = 0
+    -- Force a live reconnect of the shared connection, instead of waiting
+    -- out luamqtt's own 30s `reconnect` backoff.
+    force_reconnect(tree.mqtt, "simulated test disconnect")
 
     bc.wait(function()
       return rec:count("homie/5/bridge/$state", "ready") == 2
