@@ -3,11 +3,10 @@
 -- gracefully when neither docker nor podman is available.
 
 local copas = require "copas"
-local mqtt = require "mqtt"
-local mqtt_loop = require "mqtt.loop"
 local bc = require "busted-copas"
 local RealBroker = require "busted-luamqttt.real_broker"
 local Recorder = require "busted-luamqttt.recorder"
+local connect = require "busted-luamqttt.connect"
 local Device = require "homie5.device"
 
 
@@ -61,12 +60,7 @@ describe("conformance: real broker", function()
 
 
   local function new_client(id)
-    local client = mqtt.client{ id = id, uri = uri, clean = true }
-    local connected = false
-    client:on("connect", function() connected = true end)
-    mqtt_loop.add(client)
-    bc.wait(function() return connected end)
-    return client
+    return connect(uri, id)
   end
 
 
