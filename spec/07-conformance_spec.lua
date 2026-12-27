@@ -18,18 +18,9 @@ describe("conformance: real broker", function()
 
 
   before_each(function()
-    local new_ok, result = pcall(RealBroker.new)
-    if not new_ok then
-      start_err = result
-      return
-    end
-    local ok, info = pcall(result.start, result)
-    if not ok then
-      start_err = info
-      return
-    end
-    broker = result
-    uri = info.uri
+    local info
+    broker, info, start_err = RealBroker.start_if_available()
+    uri = info and info.uri
   end)
 
 
@@ -41,8 +32,9 @@ describe("conformance: real broker", function()
 
 
   local function skip_if_unavailable()
-    if not broker then
-      pending("real broker unavailable: " .. tostring(start_err))
+    local reason = RealBroker.unavailable_reason(broker, start_err)
+    if reason then
+      pending(reason)
       return true
     end
     return false
