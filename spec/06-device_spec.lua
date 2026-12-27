@@ -55,14 +55,6 @@ describe("homie5.device", function()
   end
 
 
-  local function find_broker_connection(client_id)
-    for conn in pairs(broker.connections) do
-      if conn.client_id == client_id then return conn end
-    end
-    return nil
-  end
-
-
   -- A logger stub recording every `debug` format string passed to it, so a
   -- test can assert `_on_message`'s "unknown topic" fallback never fires for
   -- a topic that was actually handled (regression: mediator2 only counts a
@@ -785,7 +777,7 @@ describe("homie5.device", function()
 
       local restore_topic = "homie/5/dev1/sensor/temp/$target"
       bc.wait(function()
-        local conn = find_broker_connection("dev1")
+        local conn = broker:find_connection("dev1")
         return conn ~= nil and table_contains(conn.subscriptions, restore_topic)
       end)
 
@@ -817,7 +809,7 @@ describe("homie5.device", function()
 
       local restore_topic = "homie/5/dev1/sensor/temp/$target"
       bc.wait(function()
-        local conn = find_broker_connection("dev1")
+        local conn = broker:find_connection("dev1")
         return conn ~= nil and table_contains(conn.subscriptions, restore_topic)
       end)
 
@@ -848,7 +840,7 @@ describe("homie5.device", function()
       -- give the (non-existent) restore window a moment, then confirm it
       -- never subscribed to $target for this non-settable property at all
       copas.pause(0.3)
-      local conn = find_broker_connection("dev1")
+      local conn = broker:find_connection("dev1")
       assert.is_false(
         table_contains(conn.subscriptions, "homie/5/dev1/sensor/temp/$target"))
 
@@ -883,8 +875,8 @@ describe("homie5.device", function()
       bc.wait(function() return device.children.gas:get_state() == "ready" end)
 
       -- one shared connection: no separate broker connection for the child
-      assert.is_not_nil(find_broker_connection("bridge"))
-      assert.is_nil(find_broker_connection("gas"))
+      assert.is_not_nil(broker:find_connection("bridge"))
+      assert.is_nil(broker:find_connection("gas"))
     end))
 
 
