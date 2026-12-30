@@ -30,6 +30,15 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
+### Version 0.2.3, released 30-Dec-2026
+
+- fix: a device tree's `broker_state` restore ran sequentially, inline in
+  the depth-first connect walk -- a root with N children each needing
+  `broker_state` seconds to restore took `sum(broker_state)` to start
+  instead of `max(broker_state)`. Every device's restore now runs
+  concurrently via `copas.future`, joined before the connect walk
+  continues; the child-before-parent ordering guarantee is unaffected.
+
 ### Version 0.2.2, released 22-Dec-2026
 
 - fix: `$target` is only published, and only restored via `broker_state`, for
