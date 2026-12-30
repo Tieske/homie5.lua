@@ -103,8 +103,8 @@ delivery, restoring state across a reconnect) that need a real broker, via
 <h2>2.2 Overriding <code>execute</code> vs. <code>update</code></h2>
 
 <p><code>Property:update(value)</code> is the low-level call: it validates, checks whether
-the value actually changed, and publishes if so. `Property:execute(value,
-remote)` sits above it and is what actually runs when a value is set --
+the value actually changed, and publishes if so. <code>Property:execute(value, remote)</code>
+sits above it and is what actually runs when a value is set --
 locally (<code>Property:set()</code>) or remotely (through <code>.../set</code>, with `remote =
 true<code>). Override </code>execute` when setting a property should <em>do</em> something
 (e.g. drive real hardware) rather than just record a new value; call
@@ -162,7 +162,6 @@ long-running change -- see <a href="../modules/homie5.property.html#">homie5.pro
 <ul>
     <li>The <code>datetime</code> datatype.</li>
     <li>The <code>sleeping</code> device state.</li>
-    <li>Device hierarchy (<code>root</code>/<code>parent</code>/<code>children</code>).</li>
     <li>An outgoing send-queue for values set while disconnected -- property
     updates made while offline are simply dropped, not queued.</li>
 </ul>
@@ -176,11 +175,55 @@ would for any other LuaLogging-based library; <a href="../modules/homie5.html#">
 the logging configuration beyond calling <code>require(&quot;logging&quot;).defaultLogger()</code>.</p>
 
 <p>This is the library's own internal diagnostic logger, not <code>device.logger</code> --
-see <a href="01-introduction.md.html#1_5_Alerts__logging_and_broadcasts">1.5 Alerts, logging and broadcasts</a>
-for per-device <code>$log</code> publishing and the <code>homie-log/1/0</code> capability that
-controls it. Every device's log messages also unconditionally land here
-too, so this default logger gives a single destination with both the
-library's own diagnostics and every device's own messages.</p>
+see <a href="01-introduction.md.html#1_6_Logging">1.6 Logging</a>
+for the per-device <code>$log</code>/<code>homie-log/1/0</code> model. Every device's log messages
+also unconditionally land here too, so this default logger gives a single
+destination with both the library's own diagnostics and every device's own
+messages.</p>
+
+<p><strong>Configure the default logger before constructing a device.</strong>
+<code>device.logger</code> captures <code>logging.defaultLogger()</code> once, at construction
+time -- not re-looked-up on every message. Set up the default logger (an
+env-configured one, a syslog appender, whatever) <em>before</em> calling
+<code>Device.new{...}</code>; configuring it afterwards leaves any device already
+built still forwarding to whatever the default logger was at the time it
+was constructed.</p>
+
+
+<pre>
+<span class="global">require</span>(<span class="string">"logging.envconfig"</span>).<span class="function-name">set_default_logger</span>(<span class="string">"MY_APP_LOG"</span>) <span class="comment">-- configure first
+</span><span class="keyword">local</span> device = Device.<span class="function-name">new</span> { ... }                             <span class="comment">-- then construct</span>
+</pre>
+
+
+<p>Pointing the default logger at a device's own <code>.logger</code> -- directly, or
+transitively -- would recurse forever, since every message <code>.logger</code>
+handles would forward right back into itself. <code>Device.new</code> checks for this
+and raises an error instead.</p>
+
+<p>**Building a <code>device.logger</code>-shaped logger by hand.**
+<a href="../modules/homie5.logging.html#">homie5.logging</a> is what builds <code>device.logger</code> under the hood; use it
+directly to get the same <code>$log</code> + default-logger fan-out for a logger that
+isn't tied to a <code>Device.new{...}</code> call -- for example, code that runs
+before a device exists, or a helper module that only has a device
+reference, not a <code>Device.new{...}</code> call site of its own:</p>
+
+
+<pre>
+<span class="keyword">local</span> homie5_logging = <span class="global">require</span> <span class="string">"homie5.logging"</span>
+
+<span class="keyword">local</span> logger = homie5_logging.<span class="function-name">new</span> {
+  device = some_device,     <span class="comment">-- required; whose '$log' topics to publish to
+</span>  logLevel = <span class="string">"info"</span>,        <span class="comment">-- optional, defaults to LuaLogging's own defaultLevel()
+</span>}
+
+logger:<span class="global">warn</span>(<span class="string">"running low on memory"</span>) <span class="comment">-- same fan-out as device.logger</span>
+</pre>
+
+
+<p>The returned logger duck-types as a real LuaLogging logger (it implements
+<code>getPrint</code>), so it works anywhere one is expected -- e.g. passed as
+<code>logger</code> to another library's own <code>Device.new{...}</code>-style constructor.</p>
 
 
 </div> <!-- id="content" -->
