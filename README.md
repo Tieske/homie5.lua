@@ -2,6 +2,7 @@
 [![Coveralls code coverage](https://img.shields.io/coveralls/github/Tieske/homie5.lua?logo=coveralls)](https://coveralls.io/github/Tieske/homie5.lua)
 [![Lint](https://github.com/Tieske/homie5.lua/workflows/Lint/badge.svg)](https://github.com/Tieske/homie5.lua/actions/workflows/lint.yml)
 [![SemVer](https://img.shields.io/github/v/tag/Tieske/homie5.lua?color=brightgreen&label=SemVer&logo=semver&sort=semver)](CHANGELOG.md)
+[![Luarocks](https://img.shields.io/luarocks/v/Tieske/homie5?label=Luarocks&logo=Lua)](https://luarocks.org/modules/Tieske/homie5)
 
 # homie5.lua
 
