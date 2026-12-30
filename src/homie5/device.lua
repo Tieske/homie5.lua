@@ -9,6 +9,7 @@ local mqtt_loop = require "mqtt.loop"
 local copas = require "copas"
 local log = require("logging").defaultLogger()
 local Semaphore = require "copas.semaphore"
+local Future = require "copas.future"
 local StateMachine = require "statemachine"
 local Mediator = require "mediator2"
 local cjson = require "cjson.safe"
@@ -566,7 +567,9 @@ end
 
 -- Restores settable retained properties' values from the broker's "/$target"
 -- topics: subscribes, waits `self.broker_state` seconds, then unsubscribes
--- again.
+-- again. Run concurrently across the whole device tree, via a
+-- `copas.future` per device -- see `_restore_tree_from_broker` -- rather
+-- than awaited inline here.
 function Device:_restore_from_broker()
   local ok, err = utils.subscribe_topics(self.mqtt, self._restore_topics, false, 60)
   if not ok then
@@ -576,6 +579,63 @@ function Device:_restore_from_broker()
   copas.pause(self.broker_state)
 
   return utils.subscribe_topics(self.mqtt, self._restore_topics, true, 60)
+end
+
+
+
+-- Unpacks a `copas.future`'s pcall-style result into this module's own
+-- `ok, err` convention. `future:get()` returns `true, <the future's own
+-- return values>` if its function ran to completion (even if that
+-- function itself reported failure as `nil, err`), or `false, errmsg` if
+-- the function raised a Lua error instead of returning normally.
+local function future_result(future)
+  local completed, ok, err = future:get()
+  if not completed then
+    return nil, ok -- `ok` here is actually the Lua error message
+  end
+  return ok, err
+end
+
+
+
+-- Recurses through `device` and every descendant, kicking off a
+-- `copas.future` for each one that still needs its broker-state restored:
+-- skips any device with `broker_state == false`, and any already `"ready"`
+-- from a warm reconnect (same skip `_handle_connect_self` applies to
+-- individual devices). Appends `{device = device, future = future}` to
+-- `futures` for each one started.
+local function collect_restore_futures(device, futures)
+  if device.broker_state and device.fsm:get_current_state() ~= "ready" then
+    futures[#futures + 1] = {
+      device = device,
+      future = Future.addnamedthread(device.id, function()
+        return device:_restore_from_broker()
+      end),
+    }
+  end
+  for _, child in pairs(device.children) do
+    collect_restore_futures(child, futures)
+  end
+end
+
+
+
+-- Runs every device-in-the-tree's broker-state restore concurrently, then
+-- waits for all of them, storing each device's own `_restore_ok`/
+-- `_restore_err` for `_run_init_sequence` to pick up. A tree of N devices
+-- each needing `broker_state` seconds to restore then takes roughly
+-- `max(broker_state)` overall instead of `sum(broker_state)` -- previously,
+-- the depth-first connect walk ran each device's restore inline, one after
+-- another, in the same coroutine. Called once per connect, from
+-- `_on_connect`, before the depth-first walk starts; only meaningful on
+-- the root (the one device `_on_connect` is ever called on), but recurses
+-- through the whole tree from there.
+function Device:_restore_tree_from_broker()
+  local futures = {}
+  collect_restore_futures(self, futures)
+  for _, entry in ipairs(futures) do
+    entry.device._restore_ok, entry.device._restore_err = future_result(entry.future)
+  end
 end
 
 
@@ -742,10 +802,12 @@ end
 
 
 
--- Runs the full first-connect sequence: restore -> verify -> publish -> subscribe.
--- Called from the FSM's "init" state `enter` callback. On any failure, logs and
--- returns, leaving the FSM in "init" -- the next CONNECT retries from scratch.
--- On success, transitions the FSM on to "ready" itself.
+-- Runs the rest of the first-connect sequence: verify -> publish -> subscribe
+-- (broker-state restore, if any, already ran tree-wide just before this --
+-- see `_restore_tree_from_broker`). Called from the FSM's "init" state `enter`
+-- callback. On any failure, logs and returns, leaving the FSM in "init" --
+-- the next CONNECT retries from scratch. On success, transitions the FSM on
+-- to "ready" itself.
 function Device:_run_init_sequence(sm)
   self._send_updates = false
 
@@ -762,10 +824,12 @@ function Device:_run_init_sequence(sm)
   end
 
   if self.broker_state then
-    ok, err = self:_restore_from_broker()
-    if not ok then
+    -- already run concurrently for the whole tree, in `_restore_tree_from_broker`,
+    -- called from `_on_connect` before this device's own init sequence started.
+    if not self._restore_ok then
       self.logger:debug(
-        "[homie] init sequence aborted, failed restoring state from broker: %s", err)
+        "[homie] init sequence aborted, failed restoring state from broker: %s",
+        self._restore_err)
       return
     end
   end
@@ -910,6 +974,7 @@ function Device:_on_connect(connack)
   if connack.rc ~= 0 then
     return -- connection failed, exit and wait for reconnect
   end
+  self:_restore_tree_from_broker()
   self:_handle_connect_recursive()
 end
 

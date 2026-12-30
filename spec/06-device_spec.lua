@@ -848,6 +848,34 @@ describe("homie5.device", function()
       assert.equals(0, device.nodes.sensor.properties.temp:get())
     end))
 
+
+    it("restores a device tree's broker-state concurrently, not sequentially " ..
+       "(regression)", bc.timeout(6, function()
+      local device = new_device({
+        id = "bridge",
+        broker_state = 1,
+        children = {
+          gas = { homie = "5.0", name = "Gas meter", broker_state = 2, nodes = {} },
+          water = { homie = "5.0", name = "Water meter", broker_state = 1, nodes = {} },
+        },
+      })
+
+      local start = copas.gettime()
+      device:start()
+
+      bc.wait(function() return device:get_state() == "ready" end)
+      bc.wait(function() return device.children.gas:get_state() == "ready" end)
+      bc.wait(function() return device.children.water:get_state() == "ready" end)
+      local elapsed = copas.gettime() - start
+
+      -- sequentially this would be 1 + 2 + 1 = 4s (the pre-fix bug); run
+      -- concurrently, it's bounded by the slowest device alone: max(1, 2, 1) = 2s
+      assert.is_true(elapsed < 3,
+        "expected ~2s (restores run concurrently), took " .. elapsed .. "s")
+      assert.is_true(elapsed >= 1.8,
+        "expected at least ~2s (the slowest device's own restore), took " .. elapsed .. "s")
+    end))
+
   end)
 
 
