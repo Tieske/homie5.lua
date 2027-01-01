@@ -248,7 +248,12 @@ function Property:update(value, force)
   end
 
   if not force then
-    if self:values_same(value, self:get()) then
+    -- a property's very first write is never a no-op, regardless of what
+    -- values_same() would say for this datatype -- `nil` (never set) isn't
+    -- a real value to compare against, it's the absence of one (eg. a
+    -- boolean's `not not nil == false`, which would otherwise wrongly look
+    -- "the same" as an actual `false`; GH#34).
+    if self:get() ~= nil and self:values_same(value, self:get()) then
       return true -- no need for updates
     end
   end

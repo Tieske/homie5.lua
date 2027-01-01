@@ -161,6 +161,34 @@ describe("homie5.property", function()
       assert.equals(0, #device.sent_values)
     end)
 
+
+    it("registers a boolean property's first value, even when it's `false` " ..
+       "(regression GH#34)", function()
+      local device = new_stub_device(false)
+      local prop = new_property({ datatype = "boolean", retained = true, device = device })
+
+      assert.is_true(prop:update(false))
+      assert.equals(1, #device.sent_values)
+      assert.is_false(prop:get())
+    end)
+
+
+    it("applies a boolean `default = false` on a never-set property " ..
+       "(regression GH#34)", function()
+      -- mirrors the exact call sequence `Device:verify_initial_values()` uses
+      local device = new_stub_device(false)
+      local prop = new_property({
+        datatype = "boolean", retained = true, device = device, default = false,
+      })
+
+      assert.is_nil(prop:get())
+      local val = prop:get()
+      if val == nil then val = prop.default end
+      assert.is_true((prop:_set(val, nil)))
+      assert.is_false(prop:get())
+      assert.equals(1, #device.sent_values)
+    end)
+
   end)
 
 
