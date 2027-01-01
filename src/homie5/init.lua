@@ -5,7 +5,7 @@
 -- See `homie5.device` for the full `Device`/`Node`/`Property` API, and
 -- `examples/` for a complete, runnable device declaration.
 --
--- @copyright Copyright (c) 2026-2026 Thijs Schreijer
+-- @copyright Copyright (c) 2026-2027 Thijs Schreijer
 -- @author Thijs Schreijer
 -- @license MIT, see `LICENSE.md`.
 

@@ -30,6 +30,17 @@ The scope of what is covered by the version number excludes:
 
 ## Version history
 
+### Version 0.2.4, released 01-Jan-2027
+
+- fix: a retained `boolean` property's first write was silently dropped
+  whenever that value happened to be `false`, and a `boolean` property's
+  own `default = false` was never applied at startup, for the same
+  reason -- `values_same()` coerces both sides through `not not` for
+  booleans, so a never-set property (`nil`) and a new value of `false`
+  both collapsed to `false` and looked unchanged. A property's first
+  write is now never treated as a no-op, regardless of what
+  `values_same()` reports for that datatype.
+
 ### Version 0.2.3, released 30-Dec-2026
 
 - fix: a device tree's `broker_state` restore ran sequentially, inline in
