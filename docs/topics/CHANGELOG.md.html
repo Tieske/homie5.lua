@@ -104,6 +104,19 @@
 <p><a name="Version_history"></a></p>
 <h2>Version history</h2>
 
+<h3>Version 0.2.4, released 01-Jan-2027</h3>
+
+<ul>
+    <li>fix: a retained <code>boolean</code> property's first write was silently dropped
+    whenever that value happened to be <code>false</code>, and a <code>boolean</code> property's
+    own <code>default = false</code> was never applied at startup, for the same
+    reason -- <code>values_same()</code> coerces both sides through <code>not not</code> for
+    booleans, so a never-set property (<code>nil</code>) and a new value of <code>false</code>
+    both collapsed to <code>false</code> and looked unchanged. A property's first
+    write is now never treated as a no-op, regardless of what
+    <code>values_same()</code> reports for that datatype.</li>
+</ul>
+
 <h3>Version 0.2.3, released 30-Dec-2026</h3>
 
 <ul>
